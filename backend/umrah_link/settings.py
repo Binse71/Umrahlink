@@ -1,6 +1,8 @@
 import os
+import re
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
+from django.core.exceptions import ImproperlyConfigured
 
 
 def env_bool(name: str, default: bool = False) -> bool:
@@ -8,6 +10,20 @@ def env_bool(name: str, default: bool = False) -> bool:
     if value is None:
         return default
     return value.strip().lower() in {"1", "true", "yes", "on"}
+
+
+def env_list(name: str) -> list[str]:
+    return [item.strip() for item in os.getenv(name, "").split(",") if item.strip()]
+
+
+def env_throttle_rate(name: str, default: str) -> str:
+    raw = os.getenv(name)
+    value = (raw or "").strip()
+    if not value:
+        return default
+    if re.fullmatch(r"\d+/(sec|min|hour|day)", value):
+        return value
+    return default
 
 
 def database_config_from_url(url: str) -> dict:
@@ -53,6 +69,15 @@ elif DEBUG:
     ALLOWED_HOSTS = ["*"]
 else:
     ALLOWED_HOSTS = ["127.0.0.1", "localhost"]
+
+default_csrf_trusted_origins = [
+    "https://linkumrah.com",
+    "https://www.linkumrah.com",
+    "https://umrahlink-frontend.vercel.app",
+]
+CSRF_TRUSTED_ORIGINS = list(
+    dict.fromkeys(default_csrf_trusted_origins + env_list("DJANGO_CSRF_TRUSTED_ORIGINS"))
+)
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -175,7 +200,15 @@ else:
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 AUTH_USER_MODEL = "accounts.User"
 
-CORS_ALLOW_ALL_ORIGINS = True
+default_cors_allowed_origins = [
+    "https://linkumrah.com",
+    "https://www.linkumrah.com",
+    "https://umrahlink-frontend.vercel.app",
+    "http://localhost:3000",
+    "http://127.0.0.1:3000",
+]
+CORS_ALLOWED_ORIGINS = env_list("DJANGO_CORS_ALLOWED_ORIGINS") or default_cors_allowed_origins
+CORS_ALLOW_ALL_ORIGINS = env_bool("DJANGO_CORS_ALLOW_ALL_ORIGINS", default=DEBUG)
 
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [
@@ -186,11 +219,31 @@ REST_FRAMEWORK = {
     "DEFAULT_PERMISSION_CLASSES": [
         "rest_framework.permissions.IsAuthenticated",
     ],
+    "DEFAULT_THROTTLE_CLASSES": [
+        "rest_framework.throttling.AnonRateThrottle",
+        "rest_framework.throttling.UserRateThrottle",
+        "rest_framework.throttling.ScopedRateThrottle",
+    ],
+    "DEFAULT_THROTTLE_RATES": {
+        "anon": env_throttle_rate("DRF_THROTTLE_ANON", "2000/min" if DEBUG else "120/min"),
+        "user": env_throttle_rate("DRF_THROTTLE_USER", "4000/min" if DEBUG else "240/min"),
+        "auth": env_throttle_rate("DRF_THROTTLE_AUTH", "1000/min" if DEBUG else "20/min"),
+        "signup": env_throttle_rate("DRF_THROTTLE_SIGNUP", "1000/hour" if DEBUG else "10/hour"),
+        "password_reset": env_throttle_rate(
+            "DRF_THROTTLE_PASSWORD_RESET", "1000/hour" if DEBUG else "10/hour"
+        ),
+        "stripe_init": env_throttle_rate("DRF_THROTTLE_STRIPE_INIT", "2000/min" if DEBUG else "30/min"),
+        "stripe_verify": env_throttle_rate("DRF_THROTTLE_STRIPE_VERIFY", "4000/min" if DEBUG else "60/min"),
+        "webhook": env_throttle_rate("DRF_THROTTLE_WEBHOOK", "5000/min" if DEBUG else "180/min"),
+    },
     "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
     "PAGE_SIZE": 20,
 }
 
-EMAIL_BACKEND = os.getenv("EMAIL_BACKEND", "django.core.mail.backends.console.EmailBackend").strip()
+EMAIL_BACKEND = os.getenv(
+    "EMAIL_BACKEND",
+    "django.core.mail.backends.console.EmailBackend" if DEBUG else "django.core.mail.backends.smtp.EmailBackend",
+).strip()
 DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", "no-reply@umrahlink.com").strip()
 EMAIL_HOST = os.getenv("EMAIL_HOST", "").strip()
 EMAIL_PORT = int(os.getenv("EMAIL_PORT", "587"))
@@ -199,6 +252,34 @@ EMAIL_HOST_PASSWORD = os.getenv("EMAIL_HOST_PASSWORD", "").strip()
 EMAIL_USE_TLS = env_bool("EMAIL_USE_TLS", True)
 EMAIL_USE_SSL = env_bool("EMAIL_USE_SSL", False)
 EMAIL_TIMEOUT = int(os.getenv("EMAIL_TIMEOUT", "30"))
+EMAIL_REQUIRE_REAL_DELIVERY = env_bool("EMAIL_REQUIRE_REAL_DELIVERY", default=not DEBUG)
+
+if EMAIL_REQUIRE_REAL_DELIVERY:
+    non_delivery_backends = {
+        "django.core.mail.backends.console.EmailBackend",
+        "django.core.mail.backends.filebased.EmailBackend",
+        "django.core.mail.backends.locmem.EmailBackend",
+        "django.core.mail.backends.dummy.EmailBackend",
+    }
+    if EMAIL_BACKEND in non_delivery_backends:
+        raise ImproperlyConfigured(
+            "EMAIL_BACKEND is configured for non-delivery. Set a real email backend or set "
+            "EMAIL_REQUIRE_REAL_DELIVERY=0 explicitly."
+        )
+
+    if EMAIL_BACKEND == "django.core.mail.backends.smtp.EmailBackend":
+        missing = []
+        if not EMAIL_HOST:
+            missing.append("EMAIL_HOST")
+        if not EMAIL_HOST_USER:
+            missing.append("EMAIL_HOST_USER")
+        if not EMAIL_HOST_PASSWORD:
+            missing.append("EMAIL_HOST_PASSWORD")
+        if missing:
+            raise ImproperlyConfigured(
+                f"SMTP email backend requires: {', '.join(missing)}. "
+                "Set these env vars for real signup email delivery."
+            )
 
 # Payments (Stripe)
 STRIPE_SECRET_KEY = os.getenv("STRIPE_SECRET_KEY", "").strip()

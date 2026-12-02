@@ -3,40 +3,84 @@ from decimal import Decimal
 from datetime import timedelta
 
 from django.conf import settings
+from django.db import IntegrityError, transaction
 from django.urls import reverse
 from django.utils import timezone
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied, ValidationError
+from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from accounts.models import User
 from notifications.services import notify_booking_participants
 from payouts.services import sync_payout_ledger_for_booking
 
-from .models import PLATFORM_FEE_RATE, Booking, BookingStatusEvent, PaymentWebhookEvent
+from .models import (
+    PLATFORM_FEE_RATE,
+    PRICING_POLICY_V1_LEGACY,
+    Booking,
+    BookingStatusEvent,
+    BookingUmrahBadalEvidence,
+    PaymentWebhookEvent,
+)
 from .permissions import IsBookingParticipantOrAdmin, IsCustomerUser
 from .serializers import (
     BookingCancellationSerializer,
     BookingSerializer,
     BookingStatusEventSerializer,
     BookingStatusUpdateSerializer,
+    BookingUmrahBadalEvidenceSerializer,
+    BookingUmrahBadalEvidenceUploadSerializer,
     PaymentWebhookEventSerializer,
-    PaymentWebhookSerializer,
 )
 from .stripe_gateway import (
     StripeAPIError,
     StripeConfigurationError,
     StripeSignatureError,
+    amount_to_minor_units,
     construct_event,
+    create_refund,
     create_checkout_session,
     retrieve_checkout_session,
 )
 
 ALLOWED_PAYMENT_METHODS = {"CARD", "APPLE_PAY"}
 AUTO_CANCELLATION_NOTE = "Provider did not accept within 24 hours."
+AUTO_CANCELLATION_REFUND_PENDING_NOTE = "Auto-refund pending manual review."
+
+
+def _attempt_auto_refund_for_booking(*, booking: Booking) -> tuple[bool, str, dict[str, Any], str]:
+    payment_reference = str(booking.payment_reference or "").strip()
+    if not payment_reference:
+        return True, "", {"mode": "no-payment-reference"}, ""
+
+    payment_intent = ""
+    charge = ""
+    context_payload: dict[str, Any] = {"payment_reference": payment_reference}
+
+    if payment_reference.startswith("pi_"):
+        payment_intent = payment_reference
+    elif payment_reference.startswith("ch_"):
+        charge = payment_reference
+    else:
+        session_payload = retrieve_checkout_session(session_id=payment_reference)
+        context_payload["session"] = session_payload
+        payment_intent = str(session_payload.get("payment_intent") or "").strip()
+        if not payment_intent:
+            return False, "", context_payload, "Stripe payment intent not found for checkout session."
+
+    refund_payload = create_refund(
+        payment_intent=payment_intent,
+        charge=charge,
+        reason="requested_by_customer",
+    )
+    external_reference = str(refund_payload.get("id") or payment_intent or charge or payment_reference)
+    context_payload["refund"] = refund_payload
+    return True, external_reference, context_payload, ""
 
 
 def expire_requested_bookings(queryset=None):
@@ -52,6 +96,29 @@ def expire_requested_bookings(queryset=None):
     )
 
     for booking in expired:
+        refund_succeeded = False
+        refund_external_reference = ""
+        refund_payload: dict[str, Any] = {}
+        refund_error = ""
+
+        if booking.escrow_status in {Booking.EscrowStatus.PAID, Booking.EscrowStatus.HELD}:
+            (
+                refund_succeeded,
+                refund_external_reference,
+                refund_payload,
+                refund_error,
+            ) = _attempt_auto_refund_for_booking(booking=booking)
+
+            if refund_succeeded:
+                PaymentWebhookEvent.objects.create(
+                    booking=booking,
+                    external_reference=refund_external_reference,
+                    event_type=PaymentWebhookEvent.EventType.PAYMENT_REFUNDED,
+                    payload=refund_payload,
+                    processed=True,
+                    processed_at=now,
+                )
+
         update_fields = ["status", "cancellation_reason", "cancelled_by", "updated_at"]
         booking.status = Booking.Status.CANCELLED
         booking.cancellation_reason = AUTO_CANCELLATION_NOTE
@@ -66,8 +133,11 @@ def expire_requested_bookings(queryset=None):
             booking.customer_completed_confirmed_at = None
             update_fields.append("customer_completed_confirmed_at")
         if booking.escrow_status in {Booking.EscrowStatus.PAID, Booking.EscrowStatus.HELD}:
-            booking.escrow_status = Booking.EscrowStatus.REFUNDED
-            update_fields.append("escrow_status")
+            if refund_succeeded:
+                booking.escrow_status = Booking.EscrowStatus.REFUNDED
+                update_fields.append("escrow_status")
+            else:
+                booking.cancellation_reason = f"{AUTO_CANCELLATION_NOTE} {AUTO_CANCELLATION_REFUND_PENDING_NOTE}".strip()
         booking.save(update_fields=list(dict.fromkeys(update_fields)))
         booking.release_availability_slot()
 
@@ -78,11 +148,29 @@ def expire_requested_bookings(queryset=None):
             changed_by=None,
             note=AUTO_CANCELLATION_NOTE,
         )
+        if booking.escrow_status == Booking.EscrowStatus.REFUNDED:
+            body = (
+                f"Booking {booking.reference} was auto-cancelled because the provider did not accept in 24 hours. "
+                "Your payment is being refunded automatically."
+            )
+        else:
+            details = f" ({refund_error})" if refund_error else ""
+            body = (
+                f"Booking {booking.reference} was auto-cancelled because the provider did not accept in 24 hours. "
+                f"Refund is pending manual review{details}."
+            )
         notify_booking_participants(
             booking=booking,
             title="Booking auto-cancelled",
-            body=f"Booking {booking.reference} was auto-cancelled because the provider did not accept in 24 hours.",
+            body=body,
             actor=None,
+            metadata={
+                "booking_id": booking.id,
+                "booking_reference": str(booking.reference),
+                "auto_refund_attempted": booking.escrow_status in {Booking.EscrowStatus.REFUNDED, Booking.EscrowStatus.HELD},
+                "auto_refund_succeeded": booking.escrow_status == Booking.EscrowStatus.REFUNDED,
+                "auto_refund_error": refund_error,
+            },
         )
 
 
@@ -164,8 +252,76 @@ def resolve_booking_from_stripe_object(stripe_object: dict[str, Any]) -> Optiona
     return None
 
 
+def _verify_stripe_payment_matches_booking(
+    *,
+    booking: Booking,
+    stripe_object: dict[str, Any],
+    event_type: str,
+    stripe_event_type: str = "",
+) -> None:
+    metadata = stripe_object.get("metadata") if isinstance(stripe_object.get("metadata"), dict) else {}
+
+    meta_booking_id = str(metadata.get("booking_id") or "").strip()
+    if meta_booking_id and meta_booking_id != str(booking.id):
+        raise ValidationError("Stripe payment booking ID does not match booking.")
+
+    meta_booking_ref = str(metadata.get("booking_reference") or "").strip()
+    if meta_booking_ref and meta_booking_ref != str(booking.reference):
+        raise ValidationError("Stripe payment booking reference does not match booking.")
+
+    client_ref = str(stripe_object.get("client_reference_id") or "").strip()
+    if client_ref and client_ref != str(booking.reference):
+        raise ValidationError("Stripe payment client reference does not match booking.")
+
+    if event_type == PaymentWebhookEvent.EventType.PAYMENT_SUCCEEDED:
+        is_checkout_session = (
+            stripe_object.get("object") == "checkout.session"
+            or stripe_event_type.startswith("checkout.session.")
+            or "payment_status" in stripe_object
+        )
+        if is_checkout_session:
+            payment_status = str(stripe_object.get("payment_status") or "").strip().lower()
+            expected_total = Decimal(str(booking.total_amount or "0.00"))
+            if payment_status == "no_payment_required":
+                if expected_total > Decimal("0.00"):
+                    raise ValidationError("Stripe no_payment_required is invalid for a positive-value booking.")
+            elif payment_status != "paid":
+                raise ValidationError("Stripe checkout session payment is not completed.")
+
+        expected_currency = str((booking.service.currency if booking.service_id else "USD") or "USD").strip().lower()
+        received_currency = str(stripe_object.get("currency") or "").strip().lower()
+        if received_currency and received_currency != expected_currency:
+            raise ValidationError("Stripe payment currency does not match booking currency.")
+
+        expected_minor = amount_to_minor_units(Decimal(str(booking.total_amount or "0.00")))
+        raw_amount = stripe_object.get("amount_total")
+        if raw_amount is None:
+            raw_amount = stripe_object.get("amount_received")
+        if raw_amount is None:
+            raw_amount = stripe_object.get("amount")
+        if raw_amount is not None:
+            try:
+                received_minor = int(raw_amount)
+            except (TypeError, ValueError) as exc:
+                raise ValidationError("Stripe payment amount is invalid.") from exc
+            if received_minor != expected_minor:
+                raise ValidationError("Stripe payment amount does not match booking total.")
+
+
+def _defer_booking_notification(*, booking_id: int, title: str, body: str, actor_id=None) -> None:
+    def _send():
+        fresh_booking = Booking.objects.select_related("customer", "provider", "provider__user").filter(id=booking_id).first()
+        if not fresh_booking:
+            return
+        actor = User.objects.filter(id=actor_id).first() if actor_id else None
+        notify_booking_participants(booking=fresh_booking, title=title, body=body, actor=actor)
+
+    transaction.on_commit(_send)
+
+
 def apply_payment_event_to_booking(*, booking: Booking, event_type: str, payment_reference: str = "", actor=None):
     update_fields = ["updated_at"]
+    actor_id = actor.id if actor else None
 
     if (
         payment_reference
@@ -176,48 +332,60 @@ def apply_payment_event_to_booking(*, booking: Booking, event_type: str, payment
         update_fields.append("payment_reference")
 
     if event_type == PaymentWebhookEvent.EventType.PAYMENT_SUCCEEDED:
+        if booking.escrow_status == Booking.EscrowStatus.REFUNDED:
+            # Do not regress a refunded booking back to HELD on delayed payment events.
+            booking.save(update_fields=list(dict.fromkeys(update_fields)))
+            return
         if booking.status in {Booking.Status.CANCELLED, Booking.Status.REJECTED}:
             if booking.escrow_status != Booking.EscrowStatus.REFUNDED:
                 booking.escrow_status = Booking.EscrowStatus.REFUNDED
                 update_fields.append("escrow_status")
-            notify_booking_participants(
-                booking=booking,
-                title="Payment captured on closed booking",
-                body=f"Payment was received for closed booking {booking.reference} and marked for refund.",
-                actor=actor,
-            )
+                _defer_booking_notification(
+                    booking_id=booking.id,
+                    title="Payment captured on closed booking",
+                    body=f"Payment was received for closed booking {booking.reference} and marked for refund.",
+                    actor_id=actor_id,
+                )
             booking.save(update_fields=list(dict.fromkeys(update_fields)))
             return
-        if booking.escrow_status != Booking.EscrowStatus.HELD:
+
+        already_paid = booking.escrow_status in {
+            Booking.EscrowStatus.HELD,
+            Booking.EscrowStatus.RELEASED,
+        }
+        if not already_paid:
             booking.escrow_status = Booking.EscrowStatus.HELD
             update_fields.append("escrow_status")
         if booking.status == Booking.Status.REQUESTED and not booking.acceptance_deadline_at:
             booking.acceptance_deadline_at = timezone.now() + timedelta(hours=24)
             update_fields.append("acceptance_deadline_at")
-        notify_booking_participants(
-            booking=booking,
-            title="Payment succeeded",
-            body=f"Payment received for booking {booking.reference}.",
-            actor=actor,
-        )
+        if not already_paid:
+            _defer_booking_notification(
+                booking_id=booking.id,
+                title="Payment succeeded",
+                body=f"Payment received for booking {booking.reference}.",
+                actor_id=actor_id,
+            )
 
     elif event_type == PaymentWebhookEvent.EventType.PAYMENT_FAILED:
         if booking.escrow_status not in {
             Booking.EscrowStatus.HELD,
             Booking.EscrowStatus.RELEASED,
             Booking.EscrowStatus.REFUNDED,
+            Booking.EscrowStatus.FAILED,
         }:
             booking.escrow_status = Booking.EscrowStatus.FAILED
             update_fields.append("escrow_status")
-        notify_booking_participants(
-            booking=booking,
-            title="Payment failed",
-            body=f"Payment failed for booking {booking.reference}.",
-            actor=actor,
-        )
+            _defer_booking_notification(
+                booking_id=booking.id,
+                title="Payment failed",
+                body=f"Payment failed for booking {booking.reference}.",
+                actor_id=actor_id,
+            )
 
     elif event_type == PaymentWebhookEvent.EventType.PAYMENT_REFUNDED:
-        if booking.escrow_status != Booking.EscrowStatus.REFUNDED:
+        already_refunded = booking.escrow_status == Booking.EscrowStatus.REFUNDED
+        if not already_refunded:
             booking.escrow_status = Booking.EscrowStatus.REFUNDED
             update_fields.append("escrow_status")
         if booking.status not in {Booking.Status.COMPLETED, Booking.Status.CANCELLED}:
@@ -236,12 +404,13 @@ def apply_payment_event_to_booking(*, booking: Booking, event_type: str, payment
             booking.cancellation_reason = "Payment refunded"
             update_fields.append("cancellation_reason")
         booking.release_availability_slot()
-        notify_booking_participants(
-            booking=booking,
-            title="Payment refunded",
-            body=f"Payment refunded for booking {booking.reference}.",
-            actor=actor,
-        )
+        if not already_refunded:
+            _defer_booking_notification(
+                booking_id=booking.id,
+                title="Payment refunded",
+                body=f"Payment refunded for booking {booking.reference}.",
+                actor_id=actor_id,
+            )
 
     booking.save(update_fields=list(dict.fromkeys(update_fields)))
     sync_payout_ledger_for_booking(booking=booking, actor=actor)
@@ -256,39 +425,49 @@ def process_stripe_session(*, session_id: str, booking_reference: str = "", acto
     session_status = str(session_payload.get("status") or "").upper()
     event_type = map_stripe_session_to_event(payment_status=payment_status, session_status=session_status)
 
-    booking = resolve_booking_for_payment(
-        booking_reference=booking_reference,
-        external_reference=session_id,
-    )
-
-    if not booking:
-        booking = resolve_booking_from_stripe_object(session_payload)
-
-    if booking and booking.payment_reference != session_id:
-        booking.payment_reference = session_id
-        booking.save(update_fields=["payment_reference", "updated_at"])
-
-    if booking:
-        expire_requested_bookings(Booking.objects.filter(id=booking.id))
-        booking.refresh_from_db()
-
-    if booking and event_type:
-        event = PaymentWebhookEvent.objects.create(
-            booking=booking,
+    with transaction.atomic():
+        booking = resolve_booking_for_payment(
+            booking_reference=booking_reference,
             external_reference=session_id,
-            event_type=event_type,
-            payload=session_payload,
-            processed=False,
         )
-        apply_payment_event_to_booking(
-            booking=booking,
-            event_type=event_type,
-            payment_reference=session_id,
-            actor=actor,
-        )
-        event.processed = True
-        event.processed_at = timezone.now()
-        event.save(update_fields=["processed", "processed_at"])
+
+        if not booking:
+            booking = resolve_booking_from_stripe_object(session_payload)
+
+        if booking:
+            booking = Booking.objects.select_for_update().filter(id=booking.id).first()
+
+        if booking and booking.payment_reference != session_id:
+            booking.payment_reference = session_id
+            booking.save(update_fields=["payment_reference", "updated_at"])
+
+        if booking:
+            expire_requested_bookings(Booking.objects.filter(id=booking.id))
+            booking.refresh_from_db()
+
+        if booking and event_type:
+            _verify_stripe_payment_matches_booking(
+                booking=booking,
+                stripe_object=session_payload,
+                event_type=event_type,
+                stripe_event_type="checkout.session.completed",
+            )
+            event = PaymentWebhookEvent.objects.create(
+                booking=booking,
+                external_reference=session_id,
+                event_type=event_type,
+                payload=session_payload,
+                processed=False,
+            )
+            apply_payment_event_to_booking(
+                booking=booking,
+                event_type=event_type,
+                payment_reference=session_id,
+                actor=actor,
+            )
+            event.processed = True
+            event.processed_at = timezone.now()
+            event.save(update_fields=["processed", "processed_at"])
 
     return {
         "booking": booking,
@@ -307,9 +486,26 @@ class BookingViewSet(viewsets.ModelViewSet):
             return [IsAuthenticated(), IsCustomerUser()]
         return [IsAuthenticated()]
 
+    def get_throttles(self):
+        action = getattr(self, "action", "")
+        if action == "stripe_initialize":
+            self.throttle_classes = [ScopedRateThrottle]
+            self.throttle_scope = "stripe_init"
+        elif action == "stripe_verify":
+            self.throttle_classes = [ScopedRateThrottle]
+            self.throttle_scope = "stripe_verify"
+        return super().get_throttles()
+
     def get_queryset(self):
         user = self.request.user
-        queryset = Booking.objects.select_related("customer", "provider", "provider__user", "service", "availability_slot")
+        queryset = Booking.objects.select_related(
+            "customer",
+            "provider",
+            "provider__user",
+            "service",
+            "availability_slot",
+            "payout_ledger",
+        )
 
         if user.is_staff or user.role == User.Role.ADMIN:
             scoped_queryset = queryset
@@ -510,6 +706,15 @@ class BookingViewSet(viewsets.ModelViewSet):
             Booking.EscrowStatus.RELEASED,
         }:
             raise ValidationError("Completion confirmation is available only after payment.")
+        if booking.is_umrah_badal_booking() and not booking.has_required_umrah_badal_evidence():
+            if is_provider:
+                raise ValidationError(
+                    "Upload all four Umrah Badal proof videos (Miqat, Tawaf, Sa'ii, Cutting Hair) before confirming completion."
+                )
+            if is_customer:
+                raise ValidationError(
+                    "Customer can confirm Umrah Badal completion only after provider uploads all four proof videos."
+                )
 
         update_fields = ["updated_at"]
         now = timezone.now()
@@ -562,6 +767,50 @@ class BookingViewSet(viewsets.ModelViewSet):
             )
 
         return Response(self.get_serializer(booking).data)
+
+    @action(detail=True, methods=["post"], parser_classes=[MultiPartParser, FormParser])
+    def upload_umrah_badal_evidence(self, request, pk=None):
+        booking = self.get_object()
+        self._check_participant(booking)
+
+        if not booking.is_umrah_badal_booking():
+            raise ValidationError("This endpoint is only for Umrah Badal bookings.")
+        if request.user.id != booking.provider.user_id:
+            raise PermissionDenied("Only the assigned provider can upload Umrah Badal evidence.")
+        if booking.status in {Booking.Status.CANCELLED, Booking.Status.REJECTED}:
+            raise ValidationError("Cannot upload evidence for cancelled or rejected bookings.")
+
+        serializer = BookingUmrahBadalEvidenceUploadSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        evidence_type = serializer.validated_data["evidence_type"]
+        evidence, _ = BookingUmrahBadalEvidence.objects.update_or_create(
+            booking=booking,
+            evidence_type=evidence_type,
+            defaults={
+                "uploaded_by": request.user,
+                "video_upload": serializer.validated_data["video_upload"],
+                "note": serializer.validated_data.get("note", ""),
+            },
+        )
+
+        notify_booking_participants(
+            booking=booking,
+            title="Umrah Badal evidence uploaded",
+            body=f"{evidence_type.replace('_', ' ').title()} video evidence uploaded for booking {booking.reference}.",
+            actor=request.user,
+            metadata={"evidence_type": evidence_type, "booking_id": booking.id},
+        )
+
+        booking.refresh_from_db()
+        return Response(
+            {
+                "evidence": BookingUmrahBadalEvidenceSerializer(evidence, context={"request": request}).data,
+                "evidence_complete": booking.has_required_umrah_badal_evidence(),
+                "required_types": [choice[0] for choice in BookingUmrahBadalEvidence.EvidenceType.choices],
+            },
+            status=status.HTTP_201_CREATED,
+        )
 
     @action(detail=True, methods=["post"])
     def release_escrow(self, request, pk=None):
@@ -651,19 +900,24 @@ class BookingViewSet(viewsets.ModelViewSet):
         }:
             raise ValidationError("Booking is already paid.")
 
-        try:
-            subtotal_amount = Decimal(str(booking.subtotal_amount or "0.00"))
-        except Exception:
-            subtotal_amount = Decimal("0.00")
-        expected_platform_fee = (subtotal_amount * PLATFORM_FEE_RATE).quantize(Decimal("0.01"))
-        expected_total_amount = (subtotal_amount + expected_platform_fee).quantize(Decimal("0.01"))
-        if (
-            booking.escrow_status in {Booking.EscrowStatus.UNPAID, Booking.EscrowStatus.FAILED}
-            and (booking.platform_fee != expected_platform_fee or booking.total_amount != expected_total_amount)
-        ):
-            booking.platform_fee = expected_platform_fee
-            booking.total_amount = expected_total_amount
-            booking.save(update_fields=["platform_fee", "total_amount", "updated_at"])
+        if booking.pricing_policy_version != PRICING_POLICY_V1_LEGACY:
+            try:
+                subtotal_amount = Decimal(str(booking.subtotal_amount or "0.00"))
+            except Exception:
+                subtotal_amount = Decimal("0.00")
+            try:
+                processing_fee_amount = Decimal(str(booking.processing_fee_amount or "0.00")).quantize(Decimal("0.01"))
+            except Exception:
+                processing_fee_amount = Decimal("0.00")
+            expected_platform_fee = (subtotal_amount * PLATFORM_FEE_RATE).quantize(Decimal("0.01"))
+            expected_total_amount = (subtotal_amount + processing_fee_amount).quantize(Decimal("0.01"))
+            if (
+                booking.escrow_status in {Booking.EscrowStatus.UNPAID, Booking.EscrowStatus.FAILED}
+                and (booking.platform_fee != expected_platform_fee or booking.total_amount != expected_total_amount)
+            ):
+                booking.platform_fee = expected_platform_fee
+                booking.total_amount = expected_total_amount
+                booking.save(update_fields=["platform_fee", "total_amount", "updated_at"])
         if booking.status == Booking.Status.REQUESTED and not booking.acceptance_deadline_at:
             booking.acceptance_deadline_at = timezone.now() + timedelta(hours=24)
             booking.save(update_fields=["acceptance_deadline_at", "updated_at"])
@@ -793,51 +1047,13 @@ class BookingViewSet(viewsets.ModelViewSet):
 
 class PaymentWebhookView(APIView):
     permission_classes = [AllowAny]
-
-    def _process_internal_event(self, data):
-        booking = None
-        if "booking_id" in data:
-            booking = Booking.objects.filter(id=data["booking_id"]).first()
-        elif "booking_reference" in data:
-            booking = Booking.objects.filter(reference=data["booking_reference"]).first()
-
-        if booking:
-            expire_requested_bookings(Booking.objects.filter(id=booking.id))
-            booking.refresh_from_db()
-
-        event = PaymentWebhookEvent.objects.create(
-            booking=booking,
-            external_reference=data.get("payment_reference", ""),
-            event_type=data["event_type"],
-            payload=data.get("payload", {}),
-            processed=False,
-        )
-
-        if booking:
-            apply_payment_event_to_booking(
-                booking=booking,
-                event_type=data["event_type"],
-                payment_reference=data.get("payment_reference", ""),
-                actor=None,
-            )
-
-        event.processed = True
-        event.processed_at = timezone.now()
-        event.save(update_fields=["processed", "processed_at"])
-
-        return Response({"detail": "Webhook processed.", "booking_found": bool(booking)})
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "webhook"
 
     def get(self, request):
         return Response({"detail": "Stripe webhook endpoint. Send POST requests from Stripe."})
 
     def post(self, request):
-        event_type = request.data.get("event_type") if hasattr(request.data, "get") else None
-        if event_type:
-            serializer = PaymentWebhookSerializer(data=request.data)
-            serializer.is_valid(raise_exception=True)
-            data = serializer.validated_data
-            return self._process_internal_event(data)
-
         try:
             stripe_event = construct_event(
                 payload=request.body,
@@ -847,6 +1063,10 @@ class PaymentWebhookView(APIView):
             return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
         except StripeConfigurationError as exc:
             return Response({"detail": str(exc)}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+
+        stripe_event_id = str(stripe_event.get("id") or "").strip()
+        if not stripe_event_id:
+            return Response({"detail": "Missing Stripe event id."}, status=status.HTTP_400_BAD_REQUEST)
 
         stripe_event_type = str(stripe_event.get("type") or "")
         mapped_event_type = map_stripe_webhook_type_to_event(stripe_event_type)
@@ -858,43 +1078,108 @@ class PaymentWebhookView(APIView):
 
         payload_data = stripe_event.get("data") if isinstance(stripe_event.get("data"), dict) else {}
         stripe_object = payload_data.get("object") if isinstance(payload_data.get("object"), dict) else {}
+        metadata = stripe_object.get("metadata") if isinstance(stripe_object.get("metadata"), dict) else {}
+        if str(metadata.get("division") or "").upper() == "LEARN":
+            from learn.payments_service import handle_learn_stripe_webhook_event
 
-        booking = resolve_booking_from_stripe_object(stripe_object)
-        if booking:
-            expire_requested_bookings(Booking.objects.filter(id=booking.id))
-            booking.refresh_from_db()
+            return handle_learn_stripe_webhook_event(
+                stripe_event=stripe_event,
+                stripe_event_id=stripe_event_id,
+                stripe_event_type=stripe_event_type,
+                stripe_object=stripe_object,
+                mapped_event_type=mapped_event_type,
+            )
+
         external_reference = str(
             stripe_object.get("id")
             or stripe_object.get("payment_intent")
-            or stripe_event.get("id")
+            or stripe_event_id
             or ""
         ).strip()
         payment_reference = ""
         if stripe_event_type.startswith("checkout.session."):
             payment_reference = external_reference
 
-        event = PaymentWebhookEvent.objects.create(
-            booking=booking,
-            external_reference=external_reference,
-            event_type=mapped_event_type,
-            payload=stripe_event,
-            processed=False,
-        )
+        with transaction.atomic():
+            existing_event = (
+                PaymentWebhookEvent.objects.select_for_update()
+                .filter(stripe_event_id=stripe_event_id)
+                .first()
+            )
+            if existing_event and existing_event.processed:
+                return Response(
+                    {
+                        "detail": "Duplicate Stripe event ignored.",
+                        "duplicate": True,
+                        "provider": "STRIPE",
+                        "provider_event_type": stripe_event_type,
+                        "event_type": mapped_event_type,
+                        "booking_found": bool(existing_event.booking_id),
+                    },
+                    status=status.HTTP_200_OK,
+                )
 
-        if booking:
-            try:
+            booking = resolve_booking_from_stripe_object(stripe_object)
+            if booking:
+                booking = Booking.objects.select_for_update().filter(id=booking.id).first()
+            if booking:
+                expire_requested_bookings(Booking.objects.filter(id=booking.id))
+                booking.refresh_from_db()
+
+                try:
+                    _verify_stripe_payment_matches_booking(
+                        booking=booking,
+                        stripe_object=stripe_object,
+                        event_type=mapped_event_type,
+                        stripe_event_type=stripe_event_type,
+                    )
+                except ValidationError as exc:
+                    return Response(
+                        {"detail": f"Payment verification mismatch: {exc}"},
+                        status=status.HTTP_400_BAD_REQUEST,
+                    )
+
+            if existing_event is None:
+                try:
+                    event = PaymentWebhookEvent.objects.create(
+                        booking=booking,
+                        stripe_event_id=stripe_event_id,
+                        external_reference=external_reference,
+                        event_type=mapped_event_type,
+                        payload=stripe_event,
+                        processed=False,
+                    )
+                except IntegrityError:
+                    return Response(
+                        {
+                            "detail": "Duplicate Stripe event ignored.",
+                            "duplicate": True,
+                            "provider": "STRIPE",
+                            "provider_event_type": stripe_event_type,
+                            "event_type": mapped_event_type,
+                            "booking_found": bool(booking),
+                        },
+                        status=status.HTTP_200_OK,
+                    )
+            else:
+                event = existing_event
+                event.booking = booking
+                event.external_reference = external_reference
+                event.event_type = mapped_event_type
+                event.payload = stripe_event
+                event.save(update_fields=["booking", "external_reference", "event_type", "payload"])
+
+            if booking:
                 apply_payment_event_to_booking(
                     booking=booking,
                     event_type=mapped_event_type,
                     payment_reference=payment_reference,
                     actor=None,
                 )
-            except Exception as exc:  # pragma: no cover
-                return Response({"detail": f"Payment event apply failed: {exc}"}, status=status.HTTP_400_BAD_REQUEST)
 
-        event.processed = True
-        event.processed_at = timezone.now()
-        event.save(update_fields=["processed", "processed_at"])
+            event.processed = True
+            event.processed_at = timezone.now()
+            event.save(update_fields=["processed", "processed_at"])
 
         return Response(
             {

@@ -6,8 +6,9 @@ import { useEffect, useMemo, useState } from "react";
 
 import AppTopNav from "@/components/AppTopNav";
 import { useLanguage } from "@/components/LanguageProvider";
-import { Booking, getErrorMessage, getMe, listMyBookings, logout } from "@/lib/api";
+import { Booking, getErrorMessage, getMe, initializeStripePayment, listMyBookings, logout, verifyStripePayment } from "@/lib/api";
 import { clearAuth, getAuthToken, setStoredUser } from "@/lib/auth-client";
+import { resolveBookingDisplayReference } from "@/lib/booking-reference";
 import { withLocale } from "@/lib/i18n";
 
 const STATUS_FILTERS = ["ALL", "REQUESTED", "ACCEPTED", "IN_PROGRESS", "COMPLETED", "CANCELLED", "REJECTED"] as const;
@@ -26,6 +27,8 @@ export default function BookingsPage() {
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [filter, setFilter] = useState<StatusFilter>("ALL");
   const [loading, setLoading] = useState(true);
+  const [actionLoading, setActionLoading] = useState<string | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const filteredBookings = useMemo(() => {
@@ -71,6 +74,65 @@ export default function BookingsPage() {
     } finally {
       clearAuth();
       router.replace("/signin");
+    }
+  }
+
+  async function handleQuickPay(booking: Booking) {
+    setActionLoading(`pay-${booking.id}`);
+    setError(null);
+    setMessage(null);
+
+    try {
+      const token = getAuthToken();
+      if (!token) {
+        throw new Error(t("Please sign in first.", "يرجى تسجيل الدخول أولاً."));
+      }
+      const response = await initializeStripePayment(token, booking.id, { payment_method: "CARD" });
+      if (!response.redirect_url) {
+        throw new Error(t("Checkout URL was not returned.", "لم يتم إرجاع رابط الدفع."));
+      }
+      window.location.href = response.redirect_url;
+    } catch (err) {
+      setError(getErrorMessage(err));
+    } finally {
+      setActionLoading(null);
+    }
+  }
+
+  async function handleQuickVerify(booking: Booking) {
+    setActionLoading(`verify-${booking.id}`);
+    setError(null);
+    setMessage(null);
+
+    try {
+      if (!booking.payment_reference) {
+        throw new Error(t("No payment reference found yet. Start payment first.", "لا يوجد مرجع دفع بعد. ابدأ الدفع أولاً."));
+      }
+
+      const token = getAuthToken();
+      if (!token) {
+        throw new Error(t("Please sign in first.", "يرجى تسجيل الدخول أولاً."));
+      }
+
+      const response = await verifyStripePayment(token, booking.id, {
+        order_tracking_id: booking.payment_reference,
+        merchant_reference: booking.reference
+      });
+
+      if (response.event_type === "PENDING") {
+        setMessage(t("Payment is still pending. Try again shortly.", "ما زال الدفع قيد الانتظار. حاول مرة أخرى بعد قليل."));
+      } else if (response.event_type === "PAYMENT_SUCCEEDED") {
+        setMessage(t("Payment confirmed. Escrow is now HELD.", "تم تأكيد الدفع. حالة الضمان الآن محتجز."));
+      } else if (response.event_type === "PAYMENT_REFUNDED") {
+        setMessage(t("Payment was refunded.", "تم استرداد المبلغ."));
+      } else {
+        setMessage(t("Payment status checked.", "تم التحقق من حالة الدفع."));
+      }
+      await loadBookings();
+    } catch (err) {
+      setError(getErrorMessage(err));
+    } finally {
+      setActionLoading(null);
     }
   }
 
@@ -120,6 +182,7 @@ export default function BookingsPage() {
         </section>
 
         {loading ? <section className="panel">{t("Loading bookings...", "جاري تحميل الحجوزات...")}</section> : null}
+        {message ? <p className="notice success">{message}</p> : null}
         {error ? <p className="notice error">{error}</p> : null}
 
         {!loading && !error ? (
@@ -130,7 +193,7 @@ export default function BookingsPage() {
               filteredBookings.map((booking) => (
                 <article key={booking.id} className="panel booking-card-ui">
                   <h2 className="section-title">{booking.service_title}</h2>
-                  <p className="page-sub mini">{t("Ref", "المرجع")}: {booking.reference}</p>
+                  <p className="page-sub mini">{t("Ref", "المرجع")}: {resolveBookingDisplayReference(booking)}</p>
 
                   <div className="meta-row">
                     <span className={`status-pill status-${booking.status.toLowerCase()}`}>{pretty(booking.status)}</span>
@@ -143,6 +206,24 @@ export default function BookingsPage() {
                     <Link href={`/bookings/${booking.id}`} className="inline-link">
                       {t("Open Details", "فتح التفاصيل")}
                     </Link>
+                    {role === "CUSTOMER" && !["CANCELLED", "REJECTED", "COMPLETED"].includes(booking.status) && ["UNPAID", "FAILED"].includes(booking.escrow_status) ? (
+                      <button
+                        className="mini-btn"
+                        onClick={() => void handleQuickPay(booking)}
+                        disabled={actionLoading === `pay-${booking.id}`}
+                      >
+                        {actionLoading === `pay-${booking.id}` ? t("Opening...", "جاري الفتح...") : t("Pay Now", "ادفع الآن")}
+                      </button>
+                    ) : null}
+                    {role === "CUSTOMER" && booking.payment_reference && ["UNPAID", "FAILED"].includes(booking.escrow_status) ? (
+                      <button
+                        className="mini-btn"
+                        onClick={() => void handleQuickVerify(booking)}
+                        disabled={actionLoading === `verify-${booking.id}`}
+                      >
+                        {actionLoading === `verify-${booking.id}` ? t("Checking...", "جاري التحقق...") : t("Check Payment", "تحقق من الدفع")}
+                      </button>
+                    ) : null}
                     {role === "CUSTOMER" ? (
                       <Link href={`/disputes?booking=${booking.id}`} className="inline-link">
                         {t("Open Dispute", "فتح نزاع")}

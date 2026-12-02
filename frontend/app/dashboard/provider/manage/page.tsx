@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useEffect, useMemo, useState } from "react";
 
 import AppTopNav from "@/components/AppTopNav";
 import { useLanguage } from "@/components/LanguageProvider";
@@ -29,6 +29,7 @@ import {
 import { clearAuth, getAuthToken, setStoredUser } from "@/lib/auth-client";
 import { withLocale } from "@/lib/i18n";
 import { INTERNATIONAL_LANGUAGES } from "@/lib/languages";
+import { ZIYARAH_PLACES_BY_CITY } from "@/lib/ziyarah-places";
 
 const SERVICE_TYPE_OPTIONS: ServiceType[] = ["UMRAH_BADAL", "ZIYARAH_GUIDE", "UMRAH_ASSISTANT"];
 const CITY_SCOPE_OPTIONS: CityScope[] = ["MAKKAH", "MADINAH"];
@@ -101,6 +102,11 @@ function pretty(value: string) {
   return value.replaceAll("_", " ");
 }
 
+const AUTO_SERVICE_TITLE_BY_TYPE: Partial<Record<ServiceType, string>> = {
+  UMRAH_BADAL: "Umrah Badal",
+  UMRAH_ASSISTANT: "Umrah Assistant",
+};
+
 function resolveProviderLocation(value: string) {
   const normalized = value.trim().toLowerCase();
   if (normalized === "madinah" || normalized === "madina" || normalized === "medina") {
@@ -155,6 +161,7 @@ export default function ProviderManagePage() {
   const [serviceTitle, setServiceTitle] = useState("");
   const [serviceDescription, setServiceDescription] = useState("");
   const [serviceCityScope, setServiceCityScope] = useState<CityScope>("MAKKAH");
+  const [ziyarahPlaces, setZiyarahPlaces] = useState<string[]>([]);
   const [serviceLanguages, setServiceLanguages] = useState<string[]>([]);
   const [servicePrice, setServicePrice] = useState("250");
 
@@ -182,6 +189,46 @@ export default function ProviderManagePage() {
     }
     setList(list.filter((item) => item !== value));
   }
+
+  const profileLanguageOptions = useMemo(
+    () =>
+      (supportedLanguages || []).map((value) => {
+        const known = INTERNATIONAL_LANGUAGES.find((item) => item.value === value);
+        return {
+          value,
+          en: known?.en || value,
+          ar: known?.ar || value,
+        };
+      }),
+    [supportedLanguages]
+  );
+  const ziyarahPlaceOptions = useMemo(() => ZIYARAH_PLACES_BY_CITY[serviceCityScope] || [], [serviceCityScope]);
+
+  useEffect(() => {
+    const autoTitle = AUTO_SERVICE_TITLE_BY_TYPE[serviceType];
+    if (autoTitle) {
+      setServiceTitle(autoTitle);
+      return;
+    }
+    setServiceTitle((previous) => (Object.values(AUTO_SERVICE_TITLE_BY_TYPE).includes(previous) ? "" : previous));
+  }, [serviceType]);
+
+  const isAutoServiceTitle = Boolean(AUTO_SERVICE_TITLE_BY_TYPE[serviceType]);
+  const resolvedServiceTitle = AUTO_SERVICE_TITLE_BY_TYPE[serviceType] || serviceTitle;
+
+  useEffect(() => {
+    if (serviceType !== "ZIYARAH_GUIDE") {
+      if (ziyarahPlaces.length > 0) {
+        setZiyarahPlaces([]);
+      }
+      return;
+    }
+    const allowed = new Set(ziyarahPlaceOptions);
+    const filtered = ziyarahPlaces.filter((place) => allowed.has(place));
+    if (filtered.length !== ziyarahPlaces.length) {
+      setZiyarahPlaces(filtered);
+    }
+  }, [serviceType, serviceCityScope, ziyarahPlaceOptions, ziyarahPlaces]);
 
   async function loadData() {
     setLoading(true);
@@ -304,12 +351,45 @@ export default function ProviderManagePage() {
       if (Number.isNaN(parsedPrice) || parsedPrice <= 0) {
         throw new Error(t("Enter a valid USD price.", "أدخل سعراً صحيحاً بالدولار الأمريكي."));
       }
+      if (profileLanguageOptions.length === 0) {
+        throw new Error(
+          t(
+            "Please set your supported languages in profile first.",
+            "يرجى تحديد اللغات المدعومة في الملف الشخصي أولاً."
+          )
+        );
+      }
+      if (serviceLanguages.length === 0) {
+        throw new Error(
+          t(
+            "Choose at least one service language from your profile languages.",
+            "اختر لغة خدمة واحدة على الأقل من لغات ملفك الشخصي."
+          )
+        );
+      }
+      if (serviceType === "ZIYARAH_GUIDE" && ziyarahPlaces.length === 0) {
+        throw new Error(
+          t(
+            "Choose at least one Ziyarah place for this listing.",
+            "اختر موقع زيارة واحداً على الأقل لهذه الخدمة."
+          )
+        );
+      }
+      if (/(https?:\/\/|www\.)/i.test(serviceDescription) || /\d/.test(serviceDescription)) {
+        throw new Error(
+          t(
+            "Description must be normal text only (no links or numbers).",
+            "الوصف يجب أن يكون نصاً عادياً فقط (بدون روابط أو أرقام)."
+          )
+        );
+      }
 
       await createService(token, {
         service_type: serviceType,
-        title: serviceTitle,
+        title: AUTO_SERVICE_TITLE_BY_TYPE[serviceType] || serviceTitle,
         description: serviceDescription,
         city_scope: serviceCityScope,
+        ziyarah_places: serviceType === "ZIYARAH_GUIDE" ? ziyarahPlaces : [],
         languages: serviceLanguages,
         price_amount: parsedPrice,
         currency: "USD",
@@ -320,6 +400,7 @@ export default function ProviderManagePage() {
       setServiceDescription("");
       setServicePrice("250");
       setServiceLanguages([]);
+      setZiyarahPlaces([]);
       setMessage(t("Service created.", "تم إنشاء الخدمة."));
       await loadData();
     } catch (err) {
@@ -527,6 +608,21 @@ export default function ProviderManagePage() {
           </div>
         </section>
 
+        <section className="panel tip-panel">
+          <h2 className="section-title">{t("Profile Setup Tips", "إرشادات إعداد الملف")}</h2>
+          <ul className="checklist">
+            <li>{t("Use a clear profile photo and keep professional name consistent.", "استخدم صورة شخصية واضحة وحافظ على اتساق الاسم المهني.")}</li>
+            <li>{t("Keep service location, languages, and credentials up to date.", "حدّث موقع الخدمة واللغات والمؤهلات بشكل مستمر.")}</li>
+            <li>{t("Add services and availability together to improve booking conversion.", "أضف الخدمات ومواعيد التوفر معاً لرفع فرص الحجز.")}</li>
+          </ul>
+          <p className="notice warn">
+            {t(
+              "Warning: Misleading profile details or off-platform contact requests can lead to suspension.",
+              "تحذير: البيانات المضللة أو طلبات التواصل خارج المنصة قد تؤدي إلى الإيقاف."
+            )}
+          </p>
+        </section>
+
         {loading ? <section className="panel">{t("Loading provider data...", "جاري تحميل بيانات المزود...")}</section> : null}
         {message ? <p className="notice success">{message}</p> : null}
         {error ? <p className="notice error">{error}</p> : null}
@@ -554,7 +650,7 @@ export default function ProviderManagePage() {
                     <input
                       className="input"
                       type="file"
-                      accept="image/*"
+                      accept="image/*,.jpg,.jpeg,.png,.gif,.webp,.bmp,.tif,.tiff,.heic,.heif,.avif"
                       onChange={(event) => {
                         setProfilePhotoFile(event.target.files?.[0] ?? null);
                         if (event.target.files?.[0]) {
@@ -687,7 +783,18 @@ export default function ProviderManagePage() {
                   </label>
                   <label className="field">
                     {t("Service Title", "عنوان الخدمة")}
-                    <input className="input" value={serviceTitle} onChange={(event) => setServiceTitle(event.target.value)} required />
+                    <input
+                      className="input"
+                      value={resolvedServiceTitle}
+                      onChange={(event) => setServiceTitle(event.target.value)}
+                      required
+                      disabled={isAutoServiceTitle}
+                    />
+                    {isAutoServiceTitle ? (
+                      <p className="page-sub mini">
+                        {t("Title is automatic for this service type.", "العنوان تلقائي لهذا النوع من الخدمة.")}
+                      </p>
+                    ) : null}
                   </label>
                   <label className="field">
                     {t("Price (USD)", "السعر (USD)")}
@@ -698,12 +805,47 @@ export default function ProviderManagePage() {
                 <label className="field">
                   {t("Description", "الوصف")}
                   <textarea className="textarea" rows={3} value={serviceDescription} onChange={(event) => setServiceDescription(event.target.value)} required />
+                  <p className="page-sub mini">
+                    {t("Use normal text only. Links and numbers are not allowed.", "استخدم نصاً عادياً فقط. الروابط والأرقام غير مسموحة.")}
+                  </p>
                 </label>
 
+                {serviceType === "ZIYARAH_GUIDE" ? (
+                  <div className="field">
+                    {t("Ziyarah Places", "أماكن الزيارة")}
+                    <div className="language-check-grid">
+                      {ziyarahPlaceOptions.map((place) => (
+                        <label key={place} className="check-item">
+                          <input
+                            type="checkbox"
+                            checked={ziyarahPlaces.includes(place)}
+                            onChange={(event) => toggleSelection(ziyarahPlaces, setZiyarahPlaces, place, event.target.checked)}
+                          />
+                          <span>{place}</span>
+                        </label>
+                      ))}
+                    </div>
+                    <p className="page-sub mini">
+                      {t(
+                        "Select all places you can guide in this city.",
+                        "اختر جميع الأماكن التي يمكنك الإرشاد فيها داخل هذه المدينة."
+                      )}
+                    </p>
+                  </div>
+                ) : null}
+
                 <div className="field">
-                  {t("Service Languages", "لغات الخدمة")}
+                  {t("Service Languages (from profile)", "لغات الخدمة (من الملف الشخصي)")}
                   <div className="language-check-grid">
-                    {INTERNATIONAL_LANGUAGES.map((languageOption) => (
+                    {profileLanguageOptions.length === 0 ? (
+                      <p className="page-sub mini">
+                        {t(
+                          "No supported languages in profile yet. Add them above first.",
+                          "لا توجد لغات مدعومة في الملف الشخصي بعد. أضفها أولاً أعلاه."
+                        )}
+                      </p>
+                    ) : null}
+                    {profileLanguageOptions.map((languageOption) => (
                       <label key={languageOption.value} className="check-item">
                         <input
                           type="checkbox"
@@ -729,6 +871,11 @@ export default function ProviderManagePage() {
                     <article key={service.id} className="panel compact-card provider-service-card">
                       <h3 className="section-title">{service.title}</h3>
                       <p className="page-sub mini">{pretty(service.service_type)} • {pretty(service.city_scope)}</p>
+                      {service.service_type === "ZIYARAH_GUIDE" && (service.ziyarah_places || []).length > 0 ? (
+                        <p className="page-sub mini">
+                          {t("Places", "الأماكن")}: {service.ziyarah_places.join(", ")}
+                        </p>
+                      ) : null}
                       <div className="meta-row">
                         <span className={`status-pill ${service.is_active ? "status-accepted" : "status-unpaid"}`}>
                           {service.is_active ? t("Active", "نشطة") : t("Inactive", "غير نشطة")}

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { FormEvent, useEffect, useMemo, useState } from "react";
+import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 
 import AppTopNav from "@/components/AppTopNav";
 import { useLanguage } from "@/components/LanguageProvider";
@@ -14,7 +14,7 @@ import {
   getThread,
   listMessages,
   logout,
-  markMessageRead,
+  markThreadMessagesRead,
   sendMessage
 } from "@/lib/api";
 import { clearAuth, getAuthToken, setStoredUser } from "@/lib/auth-client";
@@ -35,6 +35,8 @@ export default function ThreadPage() {
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const loadedContextRef = useRef(false);
+  const viewerIdRef = useRef<number | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -55,30 +57,42 @@ export default function ThreadPage() {
           return;
         }
 
-        const [me, threadResponse, messageResponse] = await Promise.all([
-          getMe(token),
-          getThread(token, threadId),
-          listMessages(token, threadId)
-        ]);
+        const shouldFetchContext = !silent || !loadedContextRef.current;
+        const [messageResponse, me, threadResponse] = shouldFetchContext
+          ? await Promise.all([listMessages(token, threadId), getMe(token), getThread(token, threadId)])
+          : [await listMessages(token, threadId), null, null];
 
         if (!active) {
           return;
         }
 
-        setStoredUser(me);
-        setViewerId(me.id);
-        setThread(threadResponse);
+        if (me) {
+          setStoredUser(me);
+          setViewerId(me.id);
+          viewerIdRef.current = me.id;
+        }
+        if (threadResponse) {
+          setThread(threadResponse);
+          loadedContextRef.current = true;
+        }
         setMessages(messageResponse.results);
 
+        const currentViewerId = viewerIdRef.current;
+        if (currentViewerId === null) {
+          return;
+        }
+
         const unreadIncoming = messageResponse.results.filter(
-          (item) => item.sender !== me.id && item.read_at === null
+          (item) => item.sender !== currentViewerId && item.read_at === null
         );
 
         if (unreadIncoming.length > 0) {
-          await Promise.all(unreadIncoming.map((item) => markMessageRead(token, item.id)));
-          const refreshed = await listMessages(token, threadId);
+          await markThreadMessagesRead(token, threadId);
+          const markedAt = new Date().toISOString();
           if (active) {
-            setMessages(refreshed.results);
+            setMessages((previous) =>
+              previous.map((item) => (item.sender !== currentViewerId && item.read_at === null ? { ...item, read_at: markedAt } : item))
+            );
           }
         }
       } catch (err) {

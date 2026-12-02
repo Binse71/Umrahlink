@@ -4,7 +4,7 @@ from .models import BookingThread, Message
 
 
 class BookingThreadSerializer(serializers.ModelSerializer):
-    booking_reference = serializers.UUIDField(source="booking.reference", read_only=True)
+    booking_reference = serializers.CharField(source="booking.public_reference", read_only=True)
     provider_name = serializers.CharField(source="provider.professional_name", read_only=True)
 
     class Meta:
@@ -20,6 +20,11 @@ class BookingThreadSerializer(serializers.ModelSerializer):
             "created_at",
             "updated_at",
         )
+        extra_kwargs = {
+            # Allow viewset create() to use get_or_create() without tripping the
+            # automatic unique validator from OneToOneField(booking).
+            "booking": {"validators": []},
+        }
         read_only_fields = (
             "id",
             "booking_reference",

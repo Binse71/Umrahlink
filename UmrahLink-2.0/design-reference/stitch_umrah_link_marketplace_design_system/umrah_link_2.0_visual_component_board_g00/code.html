@@ -1,0 +1,695 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Umrah Link 2.0 — Visual Component Board (G00)</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'surface': '#FFFFFF',
+        'on-surface': '#1D1D1F',
+        'surface-secondary': '#F5F5F7',
+        'on-surface-variant': '#5D5E60',
+        'primary': '#06452F',
+        'on-primary': '#FFFFFF',
+        'primary-container': '#EAF3EB',
+        'on-primary-container': '#002114',
+        'accent': '#C69A29',
+        'accent-container': '#FFEFD3',
+        'on-accent-container': '#3F2E00',
+        'accent-text': '#5B4300',
+        'outline': '#E2E2E4',
+        'outline-variant': '#F0F0F2',
+        'success': '#175039',
+        'on-success': '#FFFFFF',
+        'success-container': '#EAF3EB',
+        'on-success-container': '#002114',
+        'warning': '#785A00',
+        'on-warning': '#FFFFFF',
+        'warning-container': '#FFEFD3',
+        'on-warning-container': '#3F2E00',
+        'error': '#BA1A1A',
+        'on-error': '#FFFFFF',
+        'error-container': '#FFEDEA',
+        'on-error-container': '#410002',
+        'info': '#2F3132',
+        'on-info': '#FFFFFF',
+        'info-container': '#F0F0F2',
+        'on-info-container': '#1A1C1D',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'space-1': '4px',
+        'space-2': '8px',
+        'space-3': '12px',
+        'space-4': '16px',
+        'space-6': '24px',
+        'space-8': '32px',
+        'space-12': '48px',
+        'space-16': '64px',
+        'space-24': '96px',
+      },
+      fontFamily: {
+        'display': ['"Inter"', 'sans-serif'],
+        'headline': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"IBM Plex Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['56px', { lineHeight: '64px', letterSpacing: '-1.1px', fontWeight: '600' }],
+        'display-lg-mobile': ['32px', { lineHeight: '40px', letterSpacing: '-0.5px', fontWeight: '600' }],
+        'headline-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.7px', fontWeight: '600' }],
+        'headline-lg-mobile': ['30px', { lineHeight: '38px', letterSpacing: '-0.4px', fontWeight: '600' }],
+        'headline-md': ['28px', { lineHeight: '36px', letterSpacing: '-0.4px', fontWeight: '600' }],
+        'headline-sm': ['22px', { lineHeight: '30px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'title-md': ['18px', { lineHeight: '26px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'body-lg': ['18px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'mono-sm': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'arabic-headline': ['30px', { lineHeight: '44px', letterSpacing: '0px', fontWeight: '600' }],
+        'arabic-body': ['16px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '400' }],
+        'arabic-label': ['14px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '200ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500&amp;family=IBM+Plex+Sans+Arabic:wght@400;500;600&amp;family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased p-space-8 space-y-space-12">
+
+  <!-- BOARD HEADER -->
+  <header class="pb-space-6 border-b border-outline flex flex-wrap items-center justify-between gap-space-6">
+    <div class="flex items-center gap-space-6">
+      <img src="https://lh3.googleusercontent.com/aida/ALJJyrBnmEYGzuuk61P83w52s31ZXPMaoTa6sntcqpdVliuRqAdESviDob7cErCuCy0xISTP01aWc5YW7tOx7URYLpRjD38AZD4aJyGo2P-7Vha5g3wdkwP4QSYLgoO3PPw45TvMxfs3ipu2Tdt-j-KmS_bEuP5Sf_DVnzf0m1Heu8dEtvOnfCXOkipgHGp4MXSII2j71H51PSOG0WSy-YKYmgQnHSrj6eQ-XoZJXOXDoL0iQFoYlXPFClrEDpyM" alt="Umrah Link official logo" class="h-16 w-auto object-contain">
+      <div>
+        <div class="flex flex-wrap items-center gap-space-2 mb-space-1">
+          <span class="inline-flex items-center gap-space-1 px-space-3 py-space-1 rounded-full bg-primary-container text-on-primary-container text-label-md">
+            G00 Foundation
+          </span>
+          <span class="inline-flex items-center gap-space-1 px-space-3 py-space-1 rounded-full bg-warning-container text-on-warning-container text-label-md">
+            <span class="material-symbols-outlined text-base" aria-hidden="true">science</span>
+            Demo only — Synthetic fixtures
+          </span>
+        </div>
+        <h1 class="font-display text-headline-lg text-on-surface">Umrah Link 2.0 — Visual Component Board</h1>
+        <p class="text-body-md text-on-surface-variant mt-space-1">
+          Authoritative 02-DESIGN.md tokens, bilingual EN/AR typography, desktop &amp; mobile shells, and domain components.
+        </p>
+      </div>
+    </div>
+    <div class="text-body-sm text-on-surface-variant space-y-space-1">
+      <div>Three Divisions: <span class="text-on-surface font-medium">Umrah Services · Link Learn · Link Requests</span></div>
+      <div>Public Roles: <span class="text-on-surface font-medium">Customer &amp; Provider</span> (Staff portal separate)</div>
+    </div>
+  </header>
+
+  <!-- 1. LOGO TREATMENT & COLOUR PALETTE -->
+  <section class="space-y-space-6">
+    <div class="border-b border-outline pb-space-3">
+      <h2 class="font-headline text-headline-md text-on-surface">1. Original Logo &amp; Approved Colour Palette</h2>
+      <p class="text-body-sm text-on-surface-variant">Logo proportions, lettering, and colors are preserved unchanged. Strictly light mode; no gradients, glassmorphism, or heavy shadows.</p>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-space-6">
+      <!-- Logo Specimen -->
+      <div class="lg:col-span-4 rounded-md border border-outline bg-surface p-space-6 flex flex-col justify-between gap-space-4">
+        <div class="text-label-md text-on-surface-variant">Primary Brand Mark (Unaltered)</div>
+        <div class="py-space-6 flex items-center justify-center bg-surface-secondary rounded-DEFAULT border border-outline-variant">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrBnmEYGzuuk61P83w52s31ZXPMaoTa6sntcqpdVliuRqAdESviDob7cErCuCy0xISTP01aWc5YW7tOx7URYLpRjD38AZD4aJyGo2P-7Vha5g3wdkwP4QSYLgoO3PPw45TvMxfs3ipu2Tdt-j-KmS_bEuP5Sf_DVnzf0m1Heu8dEtvOnfCXOkipgHGp4MXSII2j71H51PSOG0WSy-YKYmgQnHSrj6eQ-XoZJXOXDoL0iQFoYlXPFClrEDpyM" alt="Umrah Link logo" class="h-24 w-auto object-contain">
+        </div>
+        <p class="text-body-sm text-on-surface-variant">Never redraw, recolor, distort, or mirror in RTL layouts.</p>
+      </div>
+
+      <!-- Palette Swatches -->
+      <div class="lg:col-span-8 grid grid-cols-2 sm:grid-cols-5 gap-space-4">
+        <div class="rounded-md border border-outline bg-surface p-space-4 flex flex-col justify-between">
+          <div class="h-16 rounded-DEFAULT bg-surface border border-outline mb-space-3"></div>
+          <div>
+            <div class="text-label-md text-on-surface">Background</div>
+            <div class="font-mono text-mono-sm text-on-surface-variant">#FFFFFF</div>
+            <div class="text-body-sm text-on-surface-variant mt-space-1">Primary surfaces</div>
+          </div>
+        </div>
+        <div class="rounded-md border border-outline bg-surface p-space-4 flex flex-col justify-between">
+          <div class="h-16 rounded-DEFAULT bg-surface-secondary border border-outline mb-space-3"></div>
+          <div>
+            <div class="text-label-md text-on-surface">Soft Grey</div>
+            <div class="font-mono text-mono-sm text-on-surface-variant">#F5F5F7</div>
+            <div class="text-body-sm text-on-surface-variant mt-space-1">Grouping &amp; footer</div>
+          </div>
+        </div>
+        <div class="rounded-md border border-outline bg-surface p-space-4 flex flex-col justify-between">
+          <div class="h-16 rounded-DEFAULT bg-on-surface mb-space-3"></div>
+          <div>
+            <div class="text-label-md text-on-surface">Graphite</div>
+            <div class="font-mono text-mono-sm text-on-surface-variant">#1D1D1F</div>
+            <div class="text-body-sm text-on-surface-variant mt-space-1">Main text</div>
+          </div>
+        </div>
+        <div class="rounded-md border border-outline bg-surface p-space-4 flex flex-col justify-between">
+          <div class="h-16 rounded-DEFAULT bg-primary mb-space-3"></div>
+          <div>
+            <div class="text-label-md text-on-surface">Forest Green</div>
+            <div class="font-mono text-mono-sm text-on-surface-variant">#06452F</div>
+            <div class="text-body-sm text-on-surface-variant mt-space-1">Brand &amp; primary CTA</div>
+          </div>
+        </div>
+        <div class="rounded-md border border-outline bg-surface p-space-4 flex flex-col justify-between">
+          <div class="h-16 rounded-DEFAULT bg-accent mb-space-3"></div>
+          <div>
+            <div class="text-label-md text-on-surface">Restrained Gold</div>
+            <div class="font-mono text-mono-sm text-on-surface-variant">#C69A29</div>
+            <div class="text-body-sm text-on-surface-variant mt-space-1">Sparse accent only</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. ENGLISH & ARABIC TYPOGRAPHY -->
+  <section class="space-y-space-6">
+    <div class="border-b border-outline pb-space-3">
+      <h2 class="font-headline text-headline-md text-on-surface">2. English (Inter) &amp; Arabic (IBM Plex Sans Arabic) Typography</h2>
+      <p class="text-body-sm text-on-surface-variant">No trailing full stops on headings, slogans, navigation, buttons, or short labels.</p>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-space-6">
+      <!-- English LTR -->
+      <div class="rounded-md border border-outline bg-surface p-space-6 space-y-space-4">
+        <div class="text-label-md text-on-surface-variant">English (LTR) · Inter &amp; IBM Plex Mono</div>
+        <div class="space-y-space-3">
+          <div>
+            <span class="text-body-sm text-on-surface-variant">Display 56px</span>
+            <div class="font-display text-display-lg text-on-surface">Connecting you to what matters</div>
+          </div>
+          <div>
+            <span class="text-body-sm text-on-surface-variant">Headline 28px</span>
+            <div class="font-headline text-headline-md text-on-surface">Knowledge without borders</div>
+          </div>
+          <div>
+            <span class="text-body-sm text-on-surface-variant">Body 16px</span>
+            <p class="font-body text-body-md text-on-surface">One request, endless possibilities. Transparent pricing in <span class="font-mono text-mono-sm bg-surface-secondary px-space-2 py-space-1 rounded-sm">USD 45.00</span> with explicit timezone display.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Arabic RTL -->
+      <div class="rounded-md border border-outline bg-surface-secondary p-space-6 space-y-space-4" dir="rtl" lang="ar">
+        <div class="font-[&#39;IBM_Plex_Sans_Arabic&#39;] text-arabic-label text-on-surface-variant">العربية (RTL) · IBM Plex Sans Arabic</div>
+        <div class="space-y-space-3">
+          <div>
+            <span class="font-[&#39;IBM_Plex_Sans_Arabic&#39;] text-arabic-label text-on-surface-variant">عنوان رئيسي</span>
+            <div class="font-[&#39;IBM_Plex_Sans_Arabic&#39;] text-arabic-headline text-on-surface">نربطك بما يهمك</div>
+          </div>
+          <div>
+            <span class="font-[&#39;IBM_Plex_Sans_Arabic&#39;] text-arabic-label text-on-surface-variant">عنوان فرعي</span>
+            <div class="font-[&#39;IBM_Plex_Sans_Arabic&#39;] text-title-md font-semibold text-on-surface">معرفة بلا حدود</div>
+          </div>
+          <div>
+            <span class="font-[&#39;IBM_Plex_Sans_Arabic&#39;] text-arabic-label text-on-surface-variant">نص أساسي</span>
+            <p class="font-[&#39;IBM_Plex_Sans_Arabic&#39;] text-arabic-body text-on-surface">طلب واحد وإمكانات بلا حدود. تسعير واضح بعملة <span dir="ltr" class="font-mono text-mono-sm bg-surface px-space-2 py-space-1 rounded-sm border border-outline">USD 45.00</span> مع إظهار المنطقة الزمنية.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. BUTTONS, FORM FIELDS, DROPDOWNS & FILTERS -->
+  <section class="space-y-space-6">
+    <div class="border-b border-outline pb-space-3">
+      <h2 class="font-headline text-headline-md text-on-surface">3. Buttons, Search, Filters &amp; Form Fields</h2>
+      <p class="text-body-sm text-on-surface-variant">44px minimum touch targets, visible labels on all inputs, and explicit disabled reasons.</p>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-space-6">
+      <!-- Buttons -->
+      <div class="lg:col-span-5 rounded-md border border-outline bg-surface p-space-6 space-y-space-4">
+        <h3 class="font-title text-title-md text-on-surface">Action Hierarchy</h3>
+        <div class="flex flex-wrap gap-space-3">
+          <button type="button" class="min-h-[44px] px-space-6 py-space-2 rounded-DEFAULT bg-primary text-on-primary font-label text-label-lg hover:bg-on-primary-container">Book a lesson</button>
+          <button type="button" class="min-h-[44px] px-space-6 py-space-2 rounded-DEFAULT bg-surface text-on-surface border border-outline font-label text-label-lg hover:bg-surface-secondary">Message provider</button>
+          <button type="button" class="min-h-[44px] px-space-4 py-space-2 rounded-DEFAULT text-primary font-label text-label-lg hover:bg-primary-container">View policy</button>
+          <button type="button" class="min-h-[44px] px-space-4 py-space-2 rounded-DEFAULT bg-error text-on-error font-label text-label-lg">Cancel booking</button>
+        </div>
+        <div class="pt-space-3 border-t border-outline flex flex-wrap items-center gap-space-3">
+          <button type="button" disabled class="min-h-[44px] px-space-4 py-space-2 rounded-DEFAULT bg-surface-secondary text-on-surface-variant border border-outline font-label text-label-md cursor-not-allowed">Request withdrawal</button>
+          <span class="text-body-sm text-on-surface-variant">Requires USD 25.00 minimum available</span>
+        </div>
+      </div>
+
+      <!-- Search & Filter Bar -->
+      <div class="lg:col-span-7 rounded-md border border-outline bg-surface p-space-6 space-y-space-4">
+        <h3 class="font-title text-title-md text-on-surface">Search &amp; Discovery Filters</h3>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-space-3">
+          <label class="sm:col-span-2 flex flex-col gap-space-1">
+            <span class="text-label-md text-on-surface">Subject or service</span>
+            <div class="relative flex items-center">
+              <span class="material-symbols-outlined text-xl text-on-surface-variant absolute start-space-3 pointer-events-none" aria-hidden="true">search</span>
+              <input type="search" value="Qur&#39;an Tajweed" class="min-h-[44px] w-full rounded-DEFAULT border border-outline bg-surface ps-space-12 pe-space-4 py-space-2 text-body-md text-on-surface focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none">
+            </div>
+          </label>
+          <label class="flex flex-col gap-space-1">
+            <span class="text-label-md text-on-surface">Language</span>
+            <select class="min-h-[44px] w-full rounded-DEFAULT border border-outline bg-surface px-space-3 py-space-2 text-body-md text-on-surface focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none">
+              <option>Arabic &amp; English</option>
+              <option>Arabic only</option>
+              <option>English only</option>
+            </select>
+          </label>
+        </div>
+        <div class="flex flex-wrap items-center justify-between gap-space-3 pt-space-2">
+          <div class="flex flex-wrap items-center gap-space-2">
+            <span class="inline-flex items-center gap-space-1 px-space-3 py-space-1 rounded-full bg-primary-container text-on-primary-container text-label-md">
+              Qur&#39;an <span class="material-symbols-outlined text-base" aria-hidden="true">close</span>
+            </span>
+            <span class="inline-flex items-center gap-space-1 px-space-3 py-space-1 rounded-full bg-surface-secondary text-on-surface border border-outline text-label-md">
+              Max USD 40 <span class="material-symbols-outlined text-base" aria-hidden="true">close</span>
+            </span>
+            <button type="button" class="text-label-md text-primary hover:underline px-space-2">Clear all</button>
+          </div>
+          <span class="text-body-sm text-on-surface-variant">14 verified teachers</span>
+        </div>
+      </div>
+
+      <!-- Form Field Validation & Upload -->
+      <div class="lg:col-span-12 grid grid-cols-1 md:grid-cols-3 gap-space-6">
+        <label class="flex flex-col gap-space-1">
+          <span class="text-label-md text-on-surface">Beneficiary name <span class="text-error">*</span></span>
+          <input type="text" value="Abdullah Al-Mansoor" class="min-h-[44px] rounded-DEFAULT border border-outline bg-surface px-space-4 py-space-2 text-body-md text-on-surface">
+          <span class="text-body-sm text-on-surface-variant">Saved on Umrah Badal record</span>
+        </label>
+        <label class="flex flex-col gap-space-1">
+          <span class="text-label-md text-on-surface">Relationship <span class="text-error">*</span></span>
+          <input type="text" aria-invalid="true" placeholder="e.g., Father" class="min-h-[44px] rounded-DEFAULT border border-error bg-error-container/30 px-space-4 py-space-2 text-body-md text-on-surface">
+          <span role="alert" class="inline-flex items-center gap-space-1 text-body-sm text-error">
+            <span class="material-symbols-outlined text-base" aria-hidden="true">error</span>
+            Select or enter relationship
+          </span>
+        </label>
+        <div class="rounded-DEFAULT border border-dashed border-outline bg-surface-secondary p-space-4 flex items-center justify-between gap-space-3">
+          <div class="flex items-center gap-space-3">
+            <span class="material-symbols-outlined text-2xl text-primary" aria-hidden="true">lock</span>
+            <div>
+              <div class="text-label-md text-on-surface">Private ID Upload</div>
+              <div class="text-body-sm text-on-surface-variant">PDF/JPG · Review only</div>
+            </div>
+          </div>
+          <button type="button" class="min-h-[40px] px-space-3 py-space-1 rounded-DEFAULT bg-surface border border-outline text-label-md text-on-surface">Upload</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. NAVIGATION BARS (DESKTOP, MOBILE & RTL) + DASHBOARD NAVIGATION -->
+  <section class="space-y-space-6">
+    <div class="border-b border-outline pb-space-3">
+      <h2 class="font-headline text-headline-md text-on-surface">4. Public Navigation (Desktop, Mobile, Arabic RTL) &amp; Dashboard Shells</h2>
+      <p class="text-body-sm text-on-surface-variant">No Shop, Explore, or public Admin links. Language switch uses visible names, never flag-only icons.</p>
+    </div>
+
+    <!-- Desktop Public Nav (EN) -->
+    <div class="rounded-md border border-outline bg-surface px-space-6 py-space-3 flex flex-wrap items-center justify-between gap-space-4">
+      <div class="flex items-center gap-space-8">
+        <img src="https://lh3.googleusercontent.com/aida/ALJJyrBnmEYGzuuk61P83w52s31ZXPMaoTa6sntcqpdVliuRqAdESviDob7cErCuCy0xISTP01aWc5YW7tOx7URYLpRjD38AZD4aJyGo2P-7Vha5g3wdkwP4QSYLgoO3PPw45TvMxfs3ipu2Tdt-j-KmS_bEuP5Sf_DVnzf0m1Heu8dEtvOnfCXOkipgHGp4MXSII2j71H51PSOG0WSy-YKYmgQnHSrj6eQ-XoZJXOXDoL0iQFoYlXPFClrEDpyM" alt="Umrah Link" class="h-10 w-auto object-contain">
+        <nav class="hidden md:flex items-center gap-space-6 text-label-md text-on-surface">
+          <a href="#" class="text-primary font-semibold border-b-2 border-primary pb-space-1">Umrah Services</a>
+          <a href="#" class="hover:text-primary">Link Learn</a>
+          <a href="#" class="hover:text-primary">Link Requests</a>
+          <a href="#" class="text-on-surface-variant hover:text-on-surface">About</a>
+          <a href="#" class="text-on-surface-variant hover:text-on-surface">Help</a>
+        </nav>
+      </div>
+      <div class="flex items-center gap-space-3">
+        <button type="button" class="min-h-[40px] px-space-3 rounded-DEFAULT border border-outline text-label-md text-on-surface">العربية</button>
+        <a href="#" class="min-h-[40px] inline-flex items-center px-space-4 rounded-DEFAULT text-label-md text-on-surface hover:bg-surface-secondary">Sign in</a>
+        <a href="#" class="min-h-[40px] inline-flex items-center px-space-4 rounded-DEFAULT bg-primary text-on-primary text-label-md">Become a provider</a>
+      </div>
+    </div>
+
+    <!-- Desktop Public Nav (AR RTL) -->
+    <div class="rounded-md border border-outline bg-surface-secondary px-space-6 py-space-3 flex flex-wrap items-center justify-between gap-space-4" dir="rtl" lang="ar">
+      <div class="flex items-center gap-space-8">
+        <img src="https://lh3.googleusercontent.com/aida/ALJJyrBnmEYGzuuk61P83w52s31ZXPMaoTa6sntcqpdVliuRqAdESviDob7cErCuCy0xISTP01aWc5YW7tOx7URYLpRjD38AZD4aJyGo2P-7Vha5g3wdkwP4QSYLgoO3PPw45TvMxfs3ipu2Tdt-j-KmS_bEuP5Sf_DVnzf0m1Heu8dEtvOnfCXOkipgHGp4MXSII2j71H51PSOG0WSy-YKYmgQnHSrj6eQ-XoZJXOXDoL0iQFoYlXPFClrEDpyM" alt="Umrah Link" class="h-10 w-auto object-contain">
+        <nav class="hidden md:flex items-center gap-space-6 font-[&#39;IBM_Plex_Sans_Arabic&#39;] text-arabic-label text-on-surface">
+          <a href="#" class="hover:text-primary">خدمات العمرة</a>
+          <a href="#" class="text-primary font-semibold border-b-2 border-primary pb-space-1">لينك للتعلّم</a>
+          <a href="#" class="hover:text-primary">لينك للطلبات</a>
+          <a href="#" class="text-on-surface-variant hover:text-on-surface">عن المنصة</a>
+          <a href="#" class="text-on-surface-variant hover:text-on-surface">المساعدة</a>
+        </nav>
+      </div>
+      <div class="flex items-center gap-space-3 font-[&#39;IBM_Plex_Sans_Arabic&#39;]">
+        <button type="button" class="min-h-[40px] px-space-3 rounded-DEFAULT bg-surface border border-outline text-label-md text-on-surface">English</button>
+        <a href="#" class="min-h-[40px] inline-flex items-center px-space-4 rounded-DEFAULT text-arabic-label text-on-surface hover:bg-surface">تسجيل الدخول</a>
+        <a href="#" class="min-h-[40px] inline-flex items-center px-space-4 rounded-DEFAULT bg-primary text-on-primary text-arabic-label">انضم كمقدّم خدمة</a>
+      </div>
+    </div>
+
+    <!-- Mobile Nav & Dashboard Sidebars -->
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-space-6">
+      <!-- Mobile Header + Sheet Preview -->
+      <div class="rounded-md border border-outline bg-surface p-space-4 space-y-space-3">
+        <div class="text-label-md text-on-surface-variant">Mobile Compact Shell (390px)</div>
+        <div class="border border-outline rounded-DEFAULT p-space-3 flex items-center justify-between bg-surface">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrBnmEYGzuuk61P83w52s31ZXPMaoTa6sntcqpdVliuRqAdESviDob7cErCuCy0xISTP01aWc5YW7tOx7URYLpRjD38AZD4aJyGo2P-7Vha5g3wdkwP4QSYLgoO3PPw45TvMxfs3ipu2Tdt-j-KmS_bEuP5Sf_DVnzf0m1Heu8dEtvOnfCXOkipgHGp4MXSII2j71H51PSOG0WSy-YKYmgQnHSrj6eQ-XoZJXOXDoL0iQFoYlXPFClrEDpyM" alt="Umrah Link" class="h-8 w-auto">
+          <div class="flex items-center gap-space-2">
+            <span class="text-label-md text-on-surface-variant">العربية</span>
+            <span class="material-symbols-outlined text-2xl text-on-surface" aria-hidden="true">menu</span>
+          </div>
+        </div>
+        <div class="bg-surface-secondary rounded-DEFAULT p-space-3 space-y-space-2 text-label-md text-on-surface">
+          <div class="px-space-2 py-space-1 rounded-sm bg-surface text-primary">Umrah Services</div>
+          <div class="px-space-2 py-space-1">Link Learn</div>
+          <div class="px-space-2 py-space-1">Link Requests</div>
+        </div>
+      </div>
+
+      <!-- Customer Dashboard Nav -->
+      <div class="rounded-md border border-outline bg-surface p-space-4 space-y-space-2">
+        <div class="text-label-md text-on-surface-variant mb-space-2">Customer Dashboard Sidebar</div>
+        <nav class="space-y-space-1 text-label-md">
+          <a href="#" class="flex items-center gap-space-3 px-space-3 py-space-2 rounded-DEFAULT bg-primary-container text-on-primary-container">
+            <span class="material-symbols-outlined text-lg" aria-hidden="true">dashboard</span> Overview
+          </a>
+          <a href="#" class="flex items-center gap-space-3 px-space-3 py-space-2 rounded-DEFAULT text-on-surface hover:bg-surface-secondary">
+            <span class="material-symbols-outlined text-lg" aria-hidden="true">receipt_long</span> Bookings &amp; Orders
+          </a>
+          <a href="#" class="flex items-center gap-space-3 px-space-3 py-space-2 rounded-DEFAULT text-on-surface hover:bg-surface-secondary">
+            <span class="material-symbols-outlined text-lg" aria-hidden="true">school</span> Learning (Goals, Homework)
+          </a>
+          <a href="#" class="flex items-center gap-space-3 px-space-3 py-space-2 rounded-DEFAULT text-on-surface hover:bg-surface-secondary">
+            <span class="material-symbols-outlined text-lg" aria-hidden="true">chat_bubble_outline</span> Messages
+          </a>
+          <a href="#" class="flex items-center gap-space-3 px-space-3 py-space-2 rounded-DEFAULT text-on-surface hover:bg-surface-secondary">
+            <span class="material-symbols-outlined text-lg" aria-hidden="true">payments</span> Payments &amp; Receipts
+          </a>
+        </nav>
+      </div>
+
+      <!-- Provider Dashboard Nav -->
+      <div class="rounded-md border border-outline bg-surface p-space-4 space-y-space-2">
+        <div class="flex items-center justify-between mb-space-2">
+          <span class="text-label-md text-on-surface-variant">Provider Sidebar</span>
+          <span class="px-space-2 py-space-1 rounded-sm bg-surface-secondary border border-outline text-body-sm text-on-surface">Division: Link Learn</span>
+        </div>
+        <nav class="space-y-space-1 text-label-md">
+          <a href="#" class="flex items-center gap-space-3 px-space-3 py-space-2 rounded-DEFAULT bg-primary-container text-on-primary-container">
+            <span class="material-symbols-outlined text-lg" aria-hidden="true">space_dashboard</span> Provider Overview
+          </a>
+          <a href="#" class="flex items-center gap-space-3 px-space-3 py-space-2 rounded-DEFAULT text-on-surface hover:bg-surface-secondary">
+            <span class="material-symbols-outlined text-lg" aria-hidden="true">calendar_month</span> Availability &amp; Calendar
+          </a>
+          <a href="#" class="flex items-center gap-space-3 px-space-3 py-space-2 rounded-DEFAULT text-on-surface hover:bg-surface-secondary">
+            <span class="material-symbols-outlined text-lg" aria-hidden="true">groups</span> Students &amp; Workspace
+          </a>
+          <a href="#" class="flex items-center gap-space-3 px-space-3 py-space-2 rounded-DEFAULT text-on-surface hover:bg-surface-secondary">
+            <span class="material-symbols-outlined text-lg" aria-hidden="true">account_balance_wallet</span> Earnings &amp; Withdrawals
+          </a>
+        </nav>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5. SERVICE CARDS, TEACHER ROW & PROFESSIONAL CARD -->
+  <section class="space-y-space-6">
+    <div class="border-b border-outline pb-space-3">
+      <h2 class="font-headline text-headline-md text-on-surface">5. Division Cards: Umrah Service, Horizontal Teacher Row &amp; Professional Service</h2>
+      <p class="text-body-sm text-on-surface-variant">Truthful pricing, explicit verification badges, and zero invented ratings or student counts.</p>
+    </div>
+
+    <!-- Horizontal Teacher Profile Card (EN) -->
+    <article class="rounded-md border border-outline bg-surface p-space-6 flex flex-col md:flex-row gap-space-6 items-start justify-between">
+      <div class="flex items-start gap-space-4 flex-1">
+        <div class="w-20 h-20 rounded-md bg-surface-secondary border border-outline flex items-center justify-center shrink-0">
+          <span class="material-symbols-outlined text-3xl text-on-surface-variant" aria-hidden="true">person</span>
+        </div>
+        <div class="space-y-space-2">
+          <div class="flex flex-wrap items-center gap-space-2">
+            <h3 class="font-title text-title-md text-on-surface">Demo teacher — Ustadh Yusuf</h3>
+            <span class="inline-flex items-center gap-space-1 px-space-2 py-space-1 rounded-full bg-primary-container text-on-primary-container text-label-md">
+              <span class="material-symbols-outlined text-base" aria-hidden="true">verified</span>
+              Verified (Demo)
+            </span>
+          </div>
+          <p class="text-body-sm text-on-surface-variant">Qur&#39;an Tajweed, Hifdh · Arabic, English · Timezone: Asia/Riyadh</p>
+          <p class="text-body-md text-on-surface max-w-2xl">Structured 1-on-1 recitation and memorisation lessons for adults. Optional free trial available for eligible new learners.</p>
+          <div class="flex items-center gap-space-2 text-body-sm text-on-surface-variant">
+            <span class="material-symbols-outlined text-base text-accent-text" aria-hidden="true">star</span>
+            <span>4.9 (12 verified reviews)</span>
+          </div>
+        </div>
+      </div>
+      <div class="flex flex-row md:flex-col items-center md:items-end justify-between w-full md:w-auto gap-space-3 pt-space-4 md:pt-0 border-t md:border-t-0 border-outline shrink-0">
+        <div class="text-start md:text-end">
+          <div class="font-headline text-headline-sm text-on-surface" dir="ltr">USD 28.00</div>
+          <div class="text-body-sm text-on-surface-variant">60-minute lesson</div>
+        </div>
+        <button type="button" class="min-h-[44px] px-space-6 py-space-2 rounded-DEFAULT bg-primary text-on-primary font-label text-label-lg">View profile</button>
+      </div>
+    </article>
+
+    <!-- Horizontal Teacher Profile Card (AR RTL) -->
+    <article dir="rtl" lang="ar" class="rounded-md border border-outline bg-surface-secondary p-space-6 flex flex-col md:flex-row gap-space-6 items-start justify-between">
+      <div class="flex items-start gap-space-4 flex-1">
+        <div class="w-20 h-20 rounded-md bg-surface border border-outline flex items-center justify-center shrink-0">
+          <span class="material-symbols-outlined text-3xl text-on-surface-variant" aria-hidden="true">person</span>
+        </div>
+        <div class="space-y-space-2 font-[&#39;IBM_Plex_Sans_Arabic&#39;]">
+          <div class="flex flex-wrap items-center gap-space-2">
+            <h3 class="text-title-md font-semibold text-on-surface">معلمة تجريبية — أ. فاطمة</h3>
+            <span class="inline-flex items-center gap-space-1 px-space-2 py-space-1 rounded-full bg-primary-container text-on-primary-container text-arabic-label">
+              <span class="material-symbols-outlined text-base" aria-hidden="true">verified</span>
+              معتمد (تجريبي)
+            </span>
+          </div>
+          <p class="text-body-sm text-on-surface-variant">تجويد القرآن، اللغة العربية · العربية، الإنجليزية</p>
+          <p class="text-arabic-body text-on-surface max-w-2xl">دروس فردية ميسّرة لتصحيح التلاوة وحفظ القرآن الكريم، مع متابعة الواجبات والأهداف التعليمية.</p>
+          <div class="text-body-sm text-on-surface-variant">لا توجد تقييمات بعد</div>
+        </div>
+      </div>
+      <div class="flex flex-row md:flex-col items-center md:items-end justify-between w-full md:w-auto gap-space-3 pt-space-4 md:pt-0 border-t md:border-t-0 border-outline shrink-0 font-[&#39;IBM_Plex_Sans_Arabic&#39;]">
+        <div class="text-start md:text-end">
+          <div class="font-headline text-headline-sm text-on-surface" dir="ltr">USD 25.00</div>
+          <div class="text-body-sm text-on-surface-variant">درس 60 دقيقة</div>
+        </div>
+        <button type="button" class="min-h-[44px] px-space-6 py-space-2 rounded-DEFAULT bg-primary text-on-primary text-arabic-label">احجز درسًا</button>
+      </div>
+    </article>
+
+    <!-- Umrah Service Card & Link Requests Professional Card -->
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-space-6">
+      <!-- Umrah Service Card -->
+      <article class="rounded-md border border-outline bg-surface p-space-6 flex flex-col justify-between gap-space-4">
+        <div class="space-y-space-2">
+          <div class="flex items-center justify-between">
+            <span class="px-space-2 py-space-1 rounded-full bg-surface-secondary text-on-surface-variant text-label-md">Umrah Services</span>
+            <span class="inline-flex items-center gap-space-1 text-label-md text-primary">
+              <span class="material-symbols-outlined text-base" aria-hidden="true">verified</span> Approved Provider
+            </span>
+          </div>
+          <h3 class="font-title text-title-md text-on-surface">Umrah Badal — Guided Fulfillment</h3>
+          <p class="text-body-sm text-on-surface-variant">Makkah · Includes four-stage proof videos (Miqat, Tawaf, Sa&#39;ii, Cutting Hair)</p>
+        </div>
+        <div class="flex items-center justify-between pt-space-4 border-t border-outline">
+          <div class="font-headline text-headline-sm text-on-surface" dir="ltr">USD 250.00</div>
+          <button type="button" class="min-h-[44px] px-space-4 py-space-2 rounded-DEFAULT border border-outline text-label-md text-on-surface hover:bg-surface-secondary">View service</button>
+        </div>
+      </article>
+
+      <!-- Link Requests Professional Card -->
+      <article class="rounded-md border border-outline bg-surface p-space-6 flex flex-col justify-between gap-space-4">
+        <div class="space-y-space-2">
+          <div class="flex items-center justify-between">
+            <span class="px-space-2 py-space-1 rounded-full bg-surface-secondary text-on-surface-variant text-label-md">Link Requests · Fixed-Price</span>
+            <span class="text-body-sm text-on-surface-variant">Remote worldwide</span>
+          </div>
+          <h3 class="font-title text-title-md text-on-surface">Bilingual Arabic–English Brand Identity</h3>
+          <p class="text-body-sm text-on-surface-variant">Demo professional · 5-day delivery · 2 included revisions</p>
+        </div>
+        <div class="flex items-center justify-between pt-space-4 border-t border-outline">
+          <div class="font-headline text-headline-sm text-on-surface" dir="ltr">USD 180.00</div>
+          <button type="button" class="min-h-[44px] px-space-4 py-space-2 rounded-DEFAULT border border-outline text-label-md text-on-surface hover:bg-surface-secondary">Request quotation</button>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <!-- 6. BOOKING SUMMARY, PAYMENT BREAKDOWN & CALENDAR SLOT PICKER -->
+  <section class="space-y-space-6">
+    <div class="border-b border-outline pb-space-3">
+      <h2 class="font-headline text-headline-md text-on-surface">6. Booking Summary, Stripe Payment Breakdown &amp; Slot Picker Calendar</h2>
+      <p class="text-body-sm text-on-surface-variant">Existing UK Stripe integration only. Explicit viewer/provider timezones, 8% provider commission clarity, and held/unavailable slots.</p>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-space-6">
+      <!-- Calendar Slot Picker -->
+      <div class="rounded-md border border-outline bg-surface p-space-6 space-y-space-4">
+        <div class="flex items-center justify-between">
+          <h3 class="font-title text-title-md text-on-surface">Select Lesson Slot</h3>
+          <span class="text-body-sm text-on-surface-variant">Dec 2026</span>
+        </div>
+        <p class="text-body-sm text-on-surface-variant">Your timezone: <span class="text-on-surface font-medium">Europe/London (UTC+0)</span> · Teacher: Asia/Riyadh (UTC+3)</p>
+        <div class="grid grid-cols-2 gap-space-2">
+          <button type="button" class="min-h-[44px] rounded-DEFAULT border border-primary bg-primary-container text-on-primary-container text-label-md font-medium">Thu 3 Dec · 14:00</button>
+          <button type="button" class="min-h-[44px] rounded-DEFAULT border border-outline bg-surface text-on-surface text-label-md hover:bg-surface-secondary">Thu 3 Dec · 16:00</button>
+          <button type="button" disabled class="min-h-[44px] rounded-DEFAULT border border-outline bg-surface-secondary text-on-surface-variant text-label-md line-through cursor-not-allowed">Fri 4 Dec · 10:00 (Held)</button>
+          <button type="button" class="min-h-[44px] rounded-DEFAULT border border-outline bg-surface text-on-surface text-label-md hover:bg-surface-secondary">Sat 5 Dec · 11:00</button>
+        </div>
+        <p class="text-body-sm text-on-surface-variant">Minimum 4-hour lead time enforced.</p>
+      </div>
+
+      <!-- Booking Summary -->
+      <div class="rounded-md border border-outline bg-surface p-space-6 space-y-space-4">
+        <div class="flex items-center justify-between">
+          <h3 class="font-title text-title-md text-on-surface">Booking Summary</h3>
+          <span class="font-mono text-mono-sm text-on-surface-variant" dir="ltr">UL-2026-00481</span>
+        </div>
+        <dl class="space-y-space-2 text-body-sm">
+          <div class="flex justify-between"><dt class="text-on-surface-variant">Division</dt><dd class="text-on-surface font-medium">Link Learn</dd></div>
+          <div class="flex justify-between"><dt class="text-on-surface-variant">Teacher</dt><dd class="text-on-surface font-medium">Demo teacher — Ustadh Yusuf</dd></div>
+          <div class="flex justify-between"><dt class="text-on-surface-variant">Schedule</dt><dd class="text-on-surface font-medium">Thu 3 Dec, 14:00 UTC</dd></div>
+          <div class="flex justify-between"><dt class="text-on-surface-variant">Reschedules</dt><dd class="text-on-surface">0 of 2 completed changes used</dd></div>
+        </dl>
+        <div class="pt-space-3 border-t border-outline">
+          <button type="button" class="w-full min-h-[44px] rounded-DEFAULT bg-primary text-on-primary font-label text-label-lg">Continue to checkout</button>
+        </div>
+      </div>
+
+      <!-- Payment Breakdown -->
+      <div class="rounded-md border border-outline bg-surface-secondary p-space-6 space-y-space-4">
+        <div class="flex items-center justify-between border-b border-outline pb-space-3">
+          <h3 class="font-title text-title-md text-on-surface">Payment Breakdown</h3>
+          <span class="font-mono text-mono-sm text-on-surface-variant">Stripe (Existing)</span>
+        </div>
+        <dl class="space-y-space-2 text-body-md">
+          <div class="flex justify-between"><dt class="text-on-surface-variant">Service subtotal</dt><dd class="font-medium text-on-surface" dir="ltr">USD 28.00</dd></div>
+          <div class="flex justify-between"><dt class="text-on-surface-variant">Customer fee (Model A)</dt><dd class="font-medium text-on-surface" dir="ltr">USD 0.00</dd></div>
+          <div class="flex justify-between pt-space-3 border-t border-outline text-title-md font-semibold"><dt>Total due</dt><dd dir="ltr">USD 28.00</dd></div>
+        </dl>
+        <p class="text-body-sm text-on-surface-variant">
+          Provider statement: <span dir="ltr">USD 28.00</span> gross − 8% commission (<span dir="ltr">USD 2.24</span>) − actual processor expense.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 7. STATUS INDICATORS, CONFIRMATION DIALOG & SYSTEM STATES -->
+  <section class="space-y-space-6">
+    <div class="border-b border-outline pb-space-3">
+      <h2 class="font-headline text-headline-md text-on-surface">7. Status Indicators, Confirmation Dialog &amp; Loading / Empty / Error States</h2>
+      <p class="text-body-sm text-on-surface-variant">Never use color alone for status. Every sensitive confirmation repeats amount, currency, record ID, and consequences.</p>
+    </div>
+
+    <!-- Status Badges -->
+    <div class="flex flex-wrap gap-space-3">
+      <span class="inline-flex items-center gap-space-1 px-space-3 py-space-1 rounded-full bg-warning-container text-on-warning-container text-label-md">
+        <span class="material-symbols-outlined text-base" aria-hidden="true">schedule</span> Awaiting acceptance
+      </span>
+      <span class="inline-flex items-center gap-space-1 px-space-3 py-space-1 rounded-full bg-warning-container text-on-warning-container text-label-md">
+        <span class="material-symbols-outlined text-base" aria-hidden="true">payments</span> Awaiting payment
+      </span>
+      <span class="inline-flex items-center gap-space-1 px-space-3 py-space-1 rounded-full bg-info-container text-on-info-container text-label-md">
+        <span class="material-symbols-outlined text-base" aria-hidden="true">sync</span> Checking payment
+      </span>
+      <span class="inline-flex items-center gap-space-1 px-space-3 py-space-1 rounded-full bg-success-container text-on-success-container text-label-md">
+        <span class="material-symbols-outlined text-base" aria-hidden="true">check_circle</span> Confirmed
+      </span>
+      <span class="inline-flex items-center gap-space-1 px-space-3 py-space-1 rounded-full bg-error-container text-on-error-container text-label-md">
+        <span class="material-symbols-outlined text-base" aria-hidden="true">gavel</span> Under review / Frozen
+      </span>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-4 gap-space-6">
+      <!-- Confirmation Dialog Specimen -->
+      <div class="lg:col-span-2 rounded-lg border border-outline bg-surface p-space-6 space-y-space-4">
+        <div class="flex items-start justify-between">
+          <div>
+            <h3 class="font-headline text-headline-sm text-on-surface">Approve final delivery?</h3>
+            <p class="text-body-sm text-on-surface-variant">Order <span class="font-mono">UL-2026-00481</span> · <span dir="ltr">USD 180.00</span></p>
+          </div>
+          <span class="material-symbols-outlined text-xl text-on-surface-variant" aria-hidden="true">close</span>
+        </div>
+        <p class="text-body-md text-on-surface">Approving marks the Link Requests project complete and begins the 3-day pending settlement period.</p>
+        <div class="flex justify-end gap-space-3 pt-space-2">
+          <button type="button" class="min-h-[44px] px-space-4 py-space-2 rounded-DEFAULT border border-outline text-label-md text-on-surface">Cancel</button>
+          <button type="button" class="min-h-[44px] px-space-6 py-space-2 rounded-DEFAULT bg-primary text-on-primary text-label-md">Approve delivery</button>
+        </div>
+      </div>
+
+      <!-- Loading & Empty States -->
+      <div class="rounded-md border border-outline bg-surface p-space-6 space-y-space-3">
+        <div class="text-label-md text-on-surface-variant">Loading State (Skeleton)</div>
+        <div class="h-4 w-2/3 rounded-sm bg-surface-secondary"></div>
+        <div class="h-4 w-full rounded-sm bg-surface-secondary"></div>
+        <div class="h-10 w-1/2 rounded-DEFAULT bg-surface-secondary mt-space-2"></div>
+        <div class="pt-space-3 border-t border-outline text-center space-y-space-2">
+          <span class="material-symbols-outlined text-2xl text-on-surface-variant" aria-hidden="true">inbox</span>
+          <div class="text-label-md text-on-surface">No results found</div>
+          <button type="button" class="text-label-md text-primary hover:underline">Clear filters</button>
+        </div>
+      </div>
+
+      <!-- Recoverable Error State -->
+      <div class="rounded-md border border-error bg-error-container/30 p-space-6 flex flex-col justify-between gap-space-4">
+        <div class="space-y-space-2">
+          <div class="inline-flex items-center gap-space-2 text-error text-label-md font-semibold">
+            <span class="material-symbols-outlined text-lg" aria-hidden="true">warning</span>
+            Connection interrupted
+          </div>
+          <p class="text-body-sm text-on-surface">We could not verify the payment status. Your draft inputs are preserved.</p>
+        </div>
+        <button type="button" class="min-h-[44px] w-full rounded-DEFAULT bg-surface border border-outline text-label-md text-on-surface hover:bg-surface-secondary">Try again</button>
+      </div>
+    </div>
+  </section>
+
+
+
+</body></html>

@@ -1,8 +1,10 @@
 from django.contrib import admin
+from django.urls import reverse
 from django.utils.html import format_html
 from django.utils import timezone
 
 from .models import CustomerProfile, ProviderProfile, User
+from .photo_store import delete_provider_photo, upsert_provider_photo
 
 
 def is_platform_admin_user(user) -> bool:
@@ -12,6 +14,12 @@ def is_platform_admin_user(user) -> bool:
         and user.is_staff
         and (user.is_superuser or getattr(user, "role", None) == User.Role.ADMIN)
     )
+
+
+def profile_photo_admin_url(profile: ProviderProfile) -> str:
+    if getattr(profile, "profile_photo", None):
+        return reverse("provider-directory-photo", kwargs={"pk": profile.pk})
+    return ""
 
 
 @admin.register(User)
@@ -144,25 +152,56 @@ class ProviderProfileAdmin(admin.ModelAdmin):
     def has_delete_permission(self, request, obj=None):
         return is_platform_admin_user(request.user)
 
+    def save_model(self, request, obj, form, change):
+        super().save_model(request, obj, form, change)
+        if "profile_photo" not in getattr(form, "changed_data", []):
+            return
+        if not obj.profile_photo:
+            try:
+                delete_provider_photo(provider_profile_id=obj.id)
+            except Exception:  # pragma: no cover
+                pass
+            return
+        try:
+            obj.profile_photo.open("rb")
+            content = obj.profile_photo.read()
+            obj.profile_photo.seek(0)
+            if content:
+                upsert_provider_photo(
+                    provider_profile_id=obj.id,
+                    content=bytes(content),
+                    content_type=getattr(form.cleaned_data.get("profile_photo"), "content_type", "")
+                    or "application/octet-stream",
+                )
+        except Exception:  # pragma: no cover
+            pass
+        finally:
+            try:
+                obj.profile_photo.close()
+            except Exception:  # pragma: no cover
+                pass
+
     @admin.display(description="Photo")
     def photo_thumb(self, obj):
-        if obj.profile_photo:
+        photo_url = profile_photo_admin_url(obj)
+        if photo_url:
             return format_html(
                 '<img src="{}" alt="Profile photo" style="width:44px;height:44px;'
                 'object-fit:cover;border-radius:10px;border:1px solid #d0d7d4;" />',
-                obj.profile_photo.url,
+                photo_url,
             )
         return "—"
 
     @admin.display(description="Profile photo preview")
     def photo_preview(self, obj):
-        if obj and obj.profile_photo:
+        photo_url = profile_photo_admin_url(obj) if obj else ""
+        if photo_url:
             return format_html(
                 '<a href="{0}" target="_blank" rel="noopener">'
                 '<img src="{0}" alt="Profile photo" style="max-width:220px;max-height:220px;'
                 "object-fit:cover;border-radius:12px;border:1px solid #d0d7d4;\" />"
                 "</a>",
-                obj.profile_photo.url,
+                photo_url,
             )
         return "No photo uploaded."
 

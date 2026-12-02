@@ -104,24 +104,45 @@ Optional frontend env:
 NEXT_PUBLIC_API_BASE_URL=http://127.0.0.1:8000/api
 ```
 
-Backend payment env (Pesapal):
+Backend payment env (Stripe):
 
 ```bash
-PESAPAL_ENV=sandbox
-PESAPAL_CONSUMER_KEY=your_key_here
-PESAPAL_CONSUMER_SECRET=your_secret_here
-PESAPAL_IPN_ID=
-PESAPAL_IPN_URL=
-PESAPAL_CALLBACK_URL=
-PESAPAL_BASE_URL=
+STRIPE_SECRET_KEY=sk_live_or_test_key
+STRIPE_WEBHOOK_SECRET=whsec_xxx
+STRIPE_API_BASE_URL=https://api.stripe.com
+STRIPE_WEBHOOK_URL=https://api.linkumrah.com/api/bookings/webhook/
+STRIPE_SUCCESS_URL=https://linkumrah.com/bookings
+STRIPE_CANCEL_URL=https://linkumrah.com/bookings
+STRIPE_WEBHOOK_TOLERANCE=300
 FRONTEND_BASE_URL=http://localhost:3000
+```
+
+Backend email env (real inbox delivery):
+
+```bash
+# Local development can stay console by setting DJANGO_DEBUG=1.
+# In production (DJANGO_DEBUG=0), SMTP is the default backend.
+EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend
+EMAIL_REQUIRE_REAL_DELIVERY=1
+DEFAULT_FROM_EMAIL=no-reply@linkumrah.com
+EMAIL_HOST=smtp.your-provider.com
+EMAIL_PORT=587
+EMAIL_HOST_USER=your-smtp-username
+EMAIL_HOST_PASSWORD=your-smtp-password-or-api-key
+EMAIL_USE_TLS=1
+EMAIL_USE_SSL=0
+EMAIL_TIMEOUT=30
 ```
 
 Notes:
 - Keep payment secrets in environment variables only, never hardcode in source files.
-- If `PESAPAL_IPN_ID` is empty, backend will register IPN automatically using `/api/bookings/webhook/`.
-- For local development, set `PESAPAL_IPN_URL` to a public HTTPS URL (for example an ngrok tunnel to `/api/bookings/webhook/`).
-- Set `PESAPAL_CALLBACK_URL` to a public HTTPS frontend URL (or any HTTPS page you control) so Pesapal can return users after checkout.
+- Stripe webhook endpoint should be: `/api/bookings/webhook/`.
+- In Stripe Dashboard, subscribe webhook events at minimum:
+  - `checkout.session.completed`
+  - `checkout.session.async_payment_succeeded`
+  - `checkout.session.async_payment_failed`
+  - `payment_intent.payment_failed`
+  - `charge.refunded`
 
 ## API Paths (base `/api`)
 
@@ -150,11 +171,11 @@ Notes:
   - `POST /bookings/{id}/update_status/`
   - `POST /bookings/{id}/cancel/`
   - `POST /bookings/{id}/release_escrow/` (admin)
-  - `POST /bookings/{id}/pesapal_initialize/`
-  - `POST /bookings/{id}/pesapal_verify/`
+  - `POST /bookings/{id}/stripe_initialize/`
+  - `POST /bookings/{id}/stripe_verify/`
   - `GET /bookings/{id}/events/`
   - `POST /bookings/webhook/`
-  - `GET /bookings/webhook/` (Pesapal IPN callback)
+  - `GET /bookings/webhook/` (Stripe webhook info)
 - Messaging:
   - `GET/POST /messaging/threads/`
   - `GET/POST /messaging/messages/`

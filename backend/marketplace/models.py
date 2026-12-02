@@ -25,6 +25,7 @@ class Service(models.Model):
     title = models.CharField(max_length=160)
     description = models.TextField()
     city_scope = models.CharField(max_length=16, choices=CityScope.choices)
+    ziyarah_places = models.JSONField(default=list, blank=True)
     languages = models.JSONField(default=list, blank=True)
     price_amount = models.DecimalField(max_digits=10, decimal_places=2)
     currency = models.CharField(max_length=8, default="USD", choices=[("USD", "USD")])

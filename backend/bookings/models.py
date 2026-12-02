@@ -1,4 +1,5 @@
 import uuid
+from datetime import timedelta
 from decimal import Decimal
 
 from django.conf import settings
@@ -8,6 +9,13 @@ from django.utils import timezone
 
 from accounts.models import ProviderProfile, User
 from marketplace.models import Service
+
+PLATFORM_FEE_RATE = Decimal("0.08")
+LEGACY_PLATFORM_FEE_RATE = Decimal("0.04")
+PRICING_POLICY_V1_LEGACY = "v1_legacy_4pct_split"
+PRICING_POLICY_V2_PROVIDER_8PCT = "v2_8pct_provider_deducted"
+PROVIDER_ACCEPTANCE_WINDOW = timedelta(hours=24)
+PUBLIC_REFERENCE_BASE = 71000
 
 
 class Booking(models.Model):
@@ -27,6 +35,7 @@ class Booking(models.Model):
         FAILED = "FAILED", "Failed"
         REFUNDED = "REFUNDED", "Refunded"
 
+
     reference = models.UUIDField(default=uuid.uuid4, editable=False, unique=True)
     customer = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="bookings")
     provider = models.ForeignKey(ProviderProfile, on_delete=models.CASCADE, related_name="bookings")
@@ -40,17 +49,26 @@ class Booking(models.Model):
     )
     requested_language = models.CharField(max_length=64, blank=True)
     travel_date = models.DateField(null=True, blank=True)
+    ziyarah_place = models.CharField(max_length=160, blank=True)
     notes = models.TextField(blank=True)
 
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.REQUESTED)
     escrow_status = models.CharField(max_length=20, choices=EscrowStatus.choices, default=EscrowStatus.UNPAID)
 
+    pricing_policy_version = models.CharField(
+        max_length=32,
+        default=PRICING_POLICY_V2_PROVIDER_8PCT,
+    )
     subtotal_amount = models.DecimalField(max_digits=10, decimal_places=2, default=0)
     platform_fee = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    processing_fee_amount = models.DecimalField(max_digits=10, decimal_places=2, default=0)
     total_amount = models.DecimalField(max_digits=10, decimal_places=2, default=0)
 
     payment_reference = models.CharField(max_length=120, blank=True)
     cancellation_reason = models.TextField(blank=True)
+    acceptance_deadline_at = models.DateTimeField(null=True, blank=True)
+    provider_completed_confirmed_at = models.DateTimeField(null=True, blank=True)
+    customer_completed_confirmed_at = models.DateTimeField(null=True, blank=True)
     cancelled_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.SET_NULL,
@@ -90,15 +108,38 @@ class Booking(models.Model):
 
         if not self.subtotal_amount or self.subtotal_amount == Decimal("0"):
             self.subtotal_amount = self.service.price_amount
-        if not self.platform_fee or self.platform_fee == Decimal("0"):
-            self.platform_fee = (self.subtotal_amount * Decimal("0.08")).quantize(Decimal("0.01"))
-        if not self.total_amount or self.total_amount == Decimal("0"):
-            self.total_amount = (self.subtotal_amount + self.platform_fee).quantize(Decimal("0.01"))
+
+        if not self.pricing_policy_version:
+            self.pricing_policy_version = PRICING_POLICY_V2_PROVIDER_8PCT
+
+        if self.pricing_policy_version == PRICING_POLICY_V1_LEGACY:
+            # Preserve historical v1 bookings without recalculating agreed totals or fees.
+            if not self.platform_fee and self.subtotal_amount:
+                self.platform_fee = (self.subtotal_amount * LEGACY_PLATFORM_FEE_RATE).quantize(Decimal("0.01"))
+            if not self.total_amount and self.subtotal_amount:
+                self.total_amount = (self.subtotal_amount + self.platform_fee).quantize(Decimal("0.01"))
+        elif self.escrow_status in {self.EscrowStatus.UNPAID, self.EscrowStatus.FAILED}:
+            self.platform_fee = (self.subtotal_amount * PLATFORM_FEE_RATE).quantize(Decimal("0.01"))
+            self.processing_fee_amount = Decimal(str(self.processing_fee_amount or "0.00")).quantize(Decimal("0.01"))
+            self.total_amount = (self.subtotal_amount + self.processing_fee_amount).quantize(Decimal("0.01"))
+        else:
+            if not self.platform_fee or self.platform_fee == Decimal("0"):
+                self.platform_fee = (self.subtotal_amount * PLATFORM_FEE_RATE).quantize(Decimal("0.01"))
+            if not self.total_amount or self.total_amount == Decimal("0"):
+                self.processing_fee_amount = Decimal(str(self.processing_fee_amount or "0.00")).quantize(Decimal("0.01"))
+                self.total_amount = (self.subtotal_amount + self.processing_fee_amount).quantize(Decimal("0.01"))
 
         if self.status == self.Status.COMPLETED and not self.completed_at:
             self.completed_at = timezone.now()
 
+        if not self.pk and self.status == self.Status.REQUESTED and not self.acceptance_deadline_at:
+            self.acceptance_deadline_at = timezone.now() + PROVIDER_ACCEPTANCE_WINDOW
+
         super().save(*args, **kwargs)
+
+    @property
+    def has_both_completion_confirmations(self) -> bool:
+        return bool(self.provider_completed_confirmed_at and self.customer_completed_confirmed_at)
 
     def can_open_chat(self) -> bool:
         valid_escrow = self.escrow_status in {
@@ -130,6 +171,40 @@ class Booking(models.Model):
             slot.booked_by = None
             slot.save(update_fields=["is_available", "booked_by", "updated_at"])
 
+    def is_umrah_badal_booking(self) -> bool:
+        return self.service.service_type == Service.ServiceType.UMRAH_BADAL
+
+    @property
+    def public_reference(self) -> str:
+        prefix_by_service = {
+            Service.ServiceType.UMRAH_BADAL: "UB",
+            Service.ServiceType.ZIYARAH_GUIDE: "ZM",
+            Service.ServiceType.UMRAH_ASSISTANT: "AS",
+        }
+        service_type = self.service.service_type if self.service_id else ""
+        prefix = prefix_by_service.get(service_type, "BK")
+        year = (self.created_at or timezone.now()).year
+        sequence = PUBLIC_REFERENCE_BASE + int(self.id or 0)
+        return f"{prefix}-{year}-{sequence:06d}"
+
+    def has_required_umrah_badal_evidence(self) -> bool:
+        if not self.is_umrah_badal_booking():
+            return True
+        required = {choice[0] for choice in BookingUmrahBadalEvidence.EvidenceType.choices}
+        present = set(
+            self.umrah_badal_evidence_items.values_list("evidence_type", flat=True)
+        )
+        return required.issubset(present)
+
+    @property
+    def settlement_closed(self) -> bool:
+        if self.status != self.Status.COMPLETED:
+            return False
+        if self.escrow_status != self.EscrowStatus.RELEASED:
+            return False
+        payout = getattr(self, "payout_ledger", None)
+        return bool(payout and payout.status == "PAID")
+
 
 class BookingStatusEvent(models.Model):
     booking = models.ForeignKey(Booking, on_delete=models.CASCADE, related_name="status_events")
@@ -150,6 +225,7 @@ class PaymentWebhookEvent(models.Model):
         PAYMENT_REFUNDED = "PAYMENT_REFUNDED", "Payment Refunded"
 
     booking = models.ForeignKey(Booking, on_delete=models.SET_NULL, null=True, blank=True, related_name="payment_events")
+    stripe_event_id = models.CharField(max_length=140, unique=True, null=True, blank=True)
     external_reference = models.CharField(max_length=140, blank=True)
     event_type = models.CharField(max_length=30, choices=EventType.choices)
     payload = models.JSONField(default=dict, blank=True)
@@ -159,3 +235,31 @@ class PaymentWebhookEvent(models.Model):
 
     class Meta:
         ordering = ["-received_at"]
+
+
+class BookingUmrahBadalEvidence(models.Model):
+    class EvidenceType(models.TextChoices):
+        MIQAT = "MIQAT", "Miqat"
+        TAWAF = "TAWAF", "Tawaf"
+        SAYII = "SAYII", "Sa'ii"
+        CUTTING_HAIR = "CUTTING_HAIR", "Cutting Hair"
+
+    booking = models.ForeignKey(Booking, on_delete=models.CASCADE, related_name="umrah_badal_evidence_items")
+    uploaded_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="umrah_badal_evidence")
+    evidence_type = models.CharField(max_length=20, choices=EvidenceType.choices)
+    video_upload = models.FileField(upload_to="bookings/umrah_badal_evidence/%Y/%m/%d")
+    note = models.CharField(max_length=255, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["evidence_type", "-updated_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["booking", "evidence_type"],
+                name="unique_umrah_badal_evidence_per_booking_stage",
+            )
+        ]
+
+    def __str__(self) -> str:
+        return f"BookingUmrahBadalEvidence<{self.booking_id}:{self.evidence_type}>"

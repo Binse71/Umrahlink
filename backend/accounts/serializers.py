@@ -1,7 +1,11 @@
 import re
 
 from django.contrib.auth import get_user_model
+from django.contrib.auth.password_validation import validate_password
+from django.contrib.auth.tokens import default_token_generator
 from django.db import transaction
+from django.utils.encoding import force_str
+from django.utils.http import urlsafe_base64_decode
 from django.urls import reverse
 from rest_framework import serializers
 
@@ -49,11 +53,18 @@ ALLOWED_PROVIDER_BIO_LINES = {
 def validate_image_upload(file_obj):
     if not file_obj:
         return file_obj
-    content_type = getattr(file_obj, "content_type", "")
-    if content_type and not content_type.startswith("image/"):
+    content_type = str(getattr(file_obj, "content_type", "") or "").lower()
+    filename = str(getattr(file_obj, "name", "") or "").lower()
+    extension = filename.rsplit(".", 1)[-1] if "." in filename else ""
+    allowed_extensions = {"jpg", "jpeg", "png", "gif", "webp", "bmp", "tif", "tiff", "heic", "heif", "avif"}
+
+    is_image_content_type = content_type.startswith("image/")
+    is_allowed_extension = extension in allowed_extensions
+
+    if not is_image_content_type and not is_allowed_extension:
         raise serializers.ValidationError("Upload a valid image file.")
-    if getattr(file_obj, "size", 0) > 5 * 1024 * 1024:
-        raise serializers.ValidationError("Profile photo must be 5 MB or smaller.")
+    if getattr(file_obj, "size", 0) > 15 * 1024 * 1024:
+        raise serializers.ValidationError("Profile photo must be 15 MB or smaller.")
     return file_obj
 
 
@@ -72,9 +83,19 @@ def resolve_file_url(request, file_field):
 def resolve_provider_photo_url(request, profile):
     if not profile:
         return ""
+    version = ""
+    updated_at = getattr(profile, "updated_at", None)
+    if updated_at:
+        try:
+            version = str(int(updated_at.timestamp()))
+        except Exception:  # pragma: no cover
+            version = ""
     stored_photo = get_provider_photo(provider_profile_id=profile.pk)
     if stored_photo:
         photo_path = reverse("provider-directory-photo", kwargs={"pk": profile.pk})
+        if version:
+            separator = "&" if "?" in photo_path else "?"
+            photo_path = f"{photo_path}{separator}v={version}"
         if request:
             return request.build_absolute_uri(photo_path)
         return photo_path
@@ -83,7 +104,11 @@ def resolve_provider_photo_url(request, profile):
         return ""
     try:
         if file_field.storage.exists(file_field.name):
-            return resolve_file_url(request, file_field)
+            file_url = resolve_file_url(request, file_field)
+            if version and file_url:
+                separator = "&" if "?" in file_url else "?"
+                file_url = f"{file_url}{separator}v={version}"
+            return file_url
     except Exception:  # pragma: no cover
         return ""
     return ""
@@ -186,6 +211,8 @@ class UserSerializer(serializers.ModelSerializer):
 
 class ProviderProfileSerializer(serializers.ModelSerializer):
     user = UserSerializer(read_only=True)
+    base_locations = serializers.ListField(child=serializers.CharField(max_length=80), required=False)
+    supported_languages = serializers.ListField(child=serializers.CharField(max_length=64), required=False)
     profile_photo = serializers.FileField(required=False, allow_null=True, write_only=True)
     profile_photo_url = serializers.SerializerMethodField()
     remove_profile_photo = serializers.BooleanField(required=False, default=False, write_only=True)
@@ -252,6 +279,21 @@ class ProviderProfileSerializer(serializers.ModelSerializer):
         return normalize_credentials_summary(value)
 
     def validate(self, attrs):
+        # Mobile multipart submissions can send repeated keys instead of JSON arrays.
+        if hasattr(self.initial_data, "getlist"):
+            if "base_locations" not in attrs:
+                base_locations = [str(item).strip() for item in self.initial_data.getlist("base_locations") if str(item).strip()]
+                if base_locations:
+                    attrs["base_locations"] = base_locations
+            if "supported_languages" not in attrs:
+                supported_languages = [
+                    str(item).strip()
+                    for item in self.initial_data.getlist("supported_languages")
+                    if str(item).strip()
+                ]
+                if supported_languages:
+                    attrs["supported_languages"] = supported_languages
+
         if attrs.get("remove_profile_photo") and attrs.get("profile_photo"):
             raise serializers.ValidationError("Use profile_photo or remove_profile_photo, not both.")
         city_provided = "city" in attrs
@@ -452,3 +494,31 @@ class ProviderRegisterSerializer(BaseRegisterSerializer):
 class LoginSerializer(serializers.Serializer):
     username_or_email = serializers.CharField(max_length=254)
     password = serializers.CharField(write_only=True, trim_whitespace=False)
+
+
+class PasswordResetRequestSerializer(serializers.Serializer):
+    email = serializers.EmailField()
+
+
+class PasswordResetConfirmSerializer(serializers.Serializer):
+    uid = serializers.CharField()
+    token = serializers.CharField()
+    new_password = serializers.CharField(write_only=True, min_length=8, trim_whitespace=False)
+
+    def validate(self, attrs):
+        uid = attrs["uid"]
+        token = attrs["token"]
+        password = attrs["new_password"]
+
+        try:
+            user_id = force_str(urlsafe_base64_decode(uid))
+            user = User.objects.get(pk=user_id, is_active=True)
+        except Exception as exc:
+            raise serializers.ValidationError({"detail": "Invalid or expired reset link."}) from exc
+
+        if not default_token_generator.check_token(user, token):
+            raise serializers.ValidationError({"detail": "Invalid or expired reset link."})
+
+        validate_password(password, user=user)
+        attrs["user"] = user
+        return attrs

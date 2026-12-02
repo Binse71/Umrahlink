@@ -8,6 +8,7 @@ import AppTopNav from "@/components/AppTopNav";
 import { useLanguage } from "@/components/LanguageProvider";
 import { Booking, Dispute, createDispute, getErrorMessage, getMe, listDisputes, listMyBookings, logout } from "@/lib/api";
 import { clearAuth, getAuthToken, setStoredUser } from "@/lib/auth-client";
+import { resolveBookingDisplayReference } from "@/lib/booking-reference";
 import { withLocale } from "@/lib/i18n";
 
 const RESOLUTION_OPTIONS = ["REFUND", "RELEASE", "PARTIAL", "OTHER"] as const;
@@ -140,6 +141,20 @@ function DisputesPageContent() {
           <h1 className="page-title">{t("Disputes", "النزاعات")}</h1>
           <p className="page-sub">{t("Open and track dispute cases with evidence and admin decision history.", "افتح وتتبع حالات النزاع مع الأدلة وسجل قرارات الإدارة.")}</p>
         </section>
+        <section className="panel tip-panel">
+          <h2 className="section-title">{t("Dispute Tips", "إرشادات النزاعات")}</h2>
+          <ul className="checklist">
+            <li>{t("Open disputes only for real service or payment issues.", "افتح النزاع فقط عند وجود مشكلة فعلية في الخدمة أو الدفع.")}</li>
+            <li>{t("Write factual reasons with time and booking context.", "اكتب سبباً واقعياً مع الوقت وسياق الحجز.")}</li>
+            <li>{t("Prepare evidence early to speed up admin review.", "جهز الأدلة مبكراً لتسريع مراجعة الإدارة.")}</li>
+          </ul>
+          <p className="notice warn">
+            {t(
+              "Warning: False or misleading claims may lead to account action.",
+              "تحذير: الادعاءات الكاذبة أو المضللة قد تؤدي إلى إجراءات على الحساب."
+            )}
+          </p>
+        </section>
 
         {loading ? <section className="panel">{t("Loading disputes...", "جاري تحميل النزاعات...")}</section> : null}
         {error ? <p className="notice error">{error}</p> : null}
@@ -158,7 +173,7 @@ function DisputesPageContent() {
                       <select className="select" value={selectedBookingId} onChange={(event) => setSelectedBookingId(event.target.value)}>
                         {eligibleForDispute.map((booking) => (
                           <option key={booking.id} value={booking.id}>
-                            {booking.reference} - {booking.service_title}
+                            {resolveBookingDisplayReference(booking)} - {booking.service_title}
                           </option>
                         ))}
                       </select>

@@ -1,12 +1,17 @@
 from django.contrib.auth import get_user_model
 from django.contrib.auth import authenticate, login, logout
+from django.contrib.auth.tokens import default_token_generator
 from django.db.models import Q
+from django.conf import settings
 from django.utils import timezone
+from django.utils.http import urlsafe_base64_encode
+from django.utils.encoding import force_bytes
 from rest_framework.authtoken.models import Token
 from rest_framework import mixins, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from notifications.services import notify_user
@@ -16,6 +21,8 @@ from .permissions import IsPlatformAdmin
 from .serializers import (
     CustomerRegisterSerializer,
     LoginSerializer,
+    PasswordResetConfirmSerializer,
+    PasswordResetRequestSerializer,
     ProviderProfileSerializer,
     ProviderRegisterSerializer,
     UserSerializer,
@@ -55,6 +62,8 @@ def notify_admins_about_registration(*, registered_user: User):
 
 class RegisterCustomerView(APIView):
     permission_classes = [AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "signup"
 
     def post(self, request):
         serializer = CustomerRegisterSerializer(data=request.data)
@@ -72,6 +81,8 @@ class RegisterCustomerView(APIView):
 
 class RegisterProviderView(APIView):
     permission_classes = [AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "signup"
 
     def post(self, request):
         serializer = ProviderRegisterSerializer(data=request.data)
@@ -120,6 +131,8 @@ class ProviderProfileMeView(APIView):
 
 class LoginView(APIView):
     permission_classes = [AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "auth"
     expected_role = None
 
     def validate_role(self, authenticated_user):
@@ -169,6 +182,65 @@ class LogoutView(APIView):
         Token.objects.filter(user=request.user).delete()
         logout(request)
         return Response({"detail": "Signed out successfully."}, status=status.HTTP_200_OK)
+
+
+class PasswordResetRequestView(APIView):
+    permission_classes = [AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "password_reset"
+
+    def post(self, request):
+        serializer = PasswordResetRequestSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        email = serializer.validated_data["email"]
+        user = User.objects.filter(email__iexact=email, is_active=True).first()
+
+        if user:
+            uid = urlsafe_base64_encode(force_bytes(user.pk))
+            token = default_token_generator.make_token(user)
+            frontend_base_url = getattr(settings, "FRONTEND_BASE_URL", "").strip().rstrip("/")
+            reset_url = f"{frontend_base_url}/password/reset?uid={uid}&token={token}" if frontend_base_url else ""
+            body = (
+                "We received a request to reset your Umrah Link password.\n\n"
+                f"Use this link to set a new password: {reset_url}\n\n"
+                "If you did not request this, you can safely ignore this email."
+            )
+            notify_user(
+                user=user,
+                title="Reset your Umrah Link password",
+                body=body,
+                metadata={"source": "password_reset_request"},
+            )
+
+        return Response(
+            {"detail": "If an account exists for that email, a password reset link has been sent."},
+            status=status.HTTP_200_OK,
+        )
+
+
+class PasswordResetConfirmView(APIView):
+    permission_classes = [AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "password_reset"
+
+    def post(self, request):
+        serializer = PasswordResetConfirmSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        user = serializer.validated_data["user"]
+        new_password = serializer.validated_data["new_password"]
+        user.set_password(new_password)
+        user.save(update_fields=["password", "updated_at"])
+        Token.objects.filter(user=user).delete()
+
+        notify_user(
+            user=user,
+            title="Your password was changed",
+            body="Your Umrah Link password has been reset successfully.",
+            metadata={"source": "password_reset_confirm"},
+        )
+        return Response({"detail": "Password reset successful. You can now sign in."}, status=status.HTTP_200_OK)
 
 
 class ProviderModerationViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.GenericViewSet):

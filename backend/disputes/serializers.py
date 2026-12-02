@@ -22,7 +22,7 @@ class DisputeEvidenceSerializer(serializers.ModelSerializer):
 
 
 class DisputeSerializer(serializers.ModelSerializer):
-    booking_reference = serializers.UUIDField(source="booking.reference", read_only=True)
+    booking_reference = serializers.CharField(source="booking.public_reference", read_only=True)
     opened_by_name = serializers.CharField(source="opened_by.get_full_name", read_only=True)
     evidence_items = DisputeEvidenceSerializer(many=True, read_only=True)
 

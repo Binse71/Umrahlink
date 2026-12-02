@@ -97,6 +97,9 @@ class MessageViewSet(viewsets.ModelViewSet):
             raise ValidationError("Messaging unlocks only after payment.")
 
         message = serializer.save(sender=user)
+        # Keep active conversations at the top of thread lists.
+        thread.updated_at = timezone.now()
+        thread.save(update_fields=["updated_at"])
         notify_booking_participants(
             booking=thread.booking,
             title="New message",
@@ -117,3 +120,18 @@ class MessageViewSet(viewsets.ModelViewSet):
             message.save(update_fields=["read_at"])
 
         return Response(self.get_serializer(message).data)
+
+    @action(detail=False, methods=["post"], url_path="mark-thread-read")
+    def mark_thread_read(self, request):
+        thread_id = request.data.get("thread")
+        if not thread_id:
+            raise ValidationError({"thread": "This field is required."})
+
+        now = timezone.now()
+        updated = (
+            self.get_queryset()
+            .filter(thread_id=thread_id, read_at__isnull=True)
+            .exclude(sender_id=request.user.id)
+            .update(read_at=now)
+        )
+        return Response({"updated": updated})

@@ -1,7 +1,8 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import AppTopNav from "@/components/AppTopNav";
 import { useLanguage } from "@/components/LanguageProvider";
@@ -182,6 +183,24 @@ export default function AdminPanelPage() {
   const decisionActionKey = decisionDialog
     ? `dispute-decision-${decisionDialog.disputeId}-${decisionDialog.decision}`
     : null;
+
+  const payoutByBookingId = useMemo(() => {
+    const lookup = new Map<number, PayoutLedger>();
+    for (const payout of payouts) {
+      lookup.set(payout.booking, payout);
+    }
+    return lookup;
+  }, [payouts]);
+
+  const autoRefundPendingBookings = useMemo(
+    () =>
+      bookings.filter(
+        (booking) =>
+          booking.status === "CANCELLED" &&
+          booking.cancellation_reason?.toLowerCase().includes("auto-refund pending manual review")
+      ),
+    [bookings]
+  );
 
   function openDecisionDialog(config: DisputeDecisionDialogState) {
     setDecisionDialog(config);
@@ -472,6 +491,57 @@ export default function AdminPanelPage() {
             </section>
 
             <section className="panel">
+              <h2 className="section-title">{t("Auto-cancelled Refund Pending", "إلغاء تلقائي بانتظار الاسترداد")}</h2>
+              <p className="page-sub mini">
+                {t(
+                  "These bookings were auto-cancelled, but Stripe auto-refund did not complete. Review immediately.",
+                  "تم إلغاء هذه الحجوزات تلقائياً، لكن الاسترداد التلقائي عبر Stripe لم يكتمل. راجعها فوراً."
+                )}
+              </p>
+              <p className="page-sub mini">
+                {t("Pending count", "عدد الحالات المعلقة")}: <strong>{autoRefundPendingBookings.length}</strong>
+              </p>
+              <div className="cards-grid bookings-grid">
+                {autoRefundPendingBookings.length === 0 ? (
+                  <article className="panel compact-card">{t("No pending auto-refund cases.", "لا توجد حالات استرداد تلقائي معلقة.")}</article>
+                ) : (
+                  autoRefundPendingBookings.slice(0, 20).map((booking) => (
+                    <article key={booking.id} className="panel compact-card">
+                      <h3 className="section-title">{booking.service_title}</h3>
+                      <p className="page-sub mini">{t("Ref", "المرجع")}: {booking.display_reference || booking.reference}</p>
+                      <div className="meta-row">
+                        <span className={`status-pill status-${booking.status.toLowerCase()}`}>{pretty(booking.status)}</span>
+                        <span className={`status-pill status-${booking.escrow_status.toLowerCase()}`}>{pretty(booking.escrow_status)}</span>
+                      </div>
+                      <p className="page-sub mini">{booking.cancellation_reason || t("No reason", "لا يوجد سبب")}</p>
+                      <div className="card-actions">
+                        <Link href={`/bookings/${booking.id}`} className="btn btn-outline">
+                          {t("Open Booking", "فتح الحجز")}
+                        </Link>
+                        <button
+                          className="btn btn-ghost"
+                          onClick={() =>
+                            void runAction(`booking-refund-pending-${booking.id}`, async () => {
+                              const token = getAuthToken();
+                              if (!token) {
+                                throw new Error(t("Please sign in first.", "يرجى تسجيل الدخول أولاً."));
+                              }
+                              await adminRefundBooking(token, booking.id);
+                              setMessage(t("Manual refund state applied.", "تم تطبيق حالة الاسترداد اليدوي."));
+                            })
+                          }
+                          disabled={actionLoading === `booking-refund-pending-${booking.id}` || booking.escrow_status === "REFUNDED"}
+                        >
+                          {t("Mark Refunded", "تعليم كمسترد")}
+                        </button>
+                      </div>
+                    </article>
+                  ))
+                )}
+              </div>
+            </section>
+
+            <section className="panel">
               <h2 className="section-title">{t("Booking Escrow Controls", "عناصر تحكم ضمان الحجوزات")}</h2>
               <div className="cards-grid bookings-grid">
                 {bookings.length === 0 ? (
@@ -479,12 +549,24 @@ export default function AdminPanelPage() {
                 ) : (
                   bookings.slice(0, 20).map((booking) => (
                     <article key={booking.id} className="panel compact-card">
+                      {(() => {
+                        const payout = payoutByBookingId.get(booking.id);
+                        return (
+                          <>
                       <h3 className="section-title">{booking.service_title}</h3>
-                      <p className="page-sub mini">{t("Ref", "المرجع")}: {booking.reference}</p>
+                      <p className="page-sub mini">{t("Ref", "المرجع")}: {booking.display_reference || booking.reference}</p>
                       <div className="meta-row">
                         <span className={`status-pill status-${booking.status.toLowerCase()}`}>{pretty(booking.status)}</span>
                         <span className={`status-pill status-${booking.escrow_status.toLowerCase()}`}>{pretty(booking.escrow_status)}</span>
                       </div>
+                      <p className="page-sub mini">
+                        {t("Payout Method", "طريقة السحب")}:{" "}
+                        {payout?.payout_method ? pretty(payout.payout_method) : t("Not set", "غير محدد")}
+                      </p>
+                      <p className="page-sub mini">
+                        {t("Payout Status", "حالة السحب")}:{" "}
+                        {payout?.status ? pretty(payout.status) : t("Not created yet", "لم يتم الإنشاء بعد")}
+                      </p>
                       <p className="page-sub mini">{booking.total_amount} {booking.service_currency}</p>
                       <p className="page-sub mini">
                         {t("Provider completion", "تأكيد المزود")}:{" "}
@@ -533,6 +615,9 @@ export default function AdminPanelPage() {
                           {t("Issue Refund", "إصدار استرداد")}
                         </button>
                       </div>
+                          </>
+                        );
+                      })()}
                     </article>
                   ))
                 )}

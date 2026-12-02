@@ -20,14 +20,17 @@ import {
   getErrorMessage,
   getMe,
   initializeStripePayment,
+  listThreads,
   listBookingPaymentEvents,
   listBookingEvents,
   listReviews,
   logout,
+  uploadUmrahBadalEvidence,
   updateBookingStatus,
   verifyStripePayment,
 } from "@/lib/api";
 import { clearAuth, getAuthToken, setStoredUser } from "@/lib/auth-client";
+import { resolveBookingDisplayReference } from "@/lib/booking-reference";
 import { withLocale } from "@/lib/i18n";
 
 const STATUS_TRANSITIONS: Record<string, string[]> = {
@@ -49,6 +52,35 @@ type LifecycleStep = {
   at?: string | null;
 };
 
+const UMRAH_BADAL_EVIDENCE_STAGES = [
+  { type: "MIQAT", en: "Miqat", ar: "الميقات" },
+  { type: "TAWAF", en: "Tawaf", ar: "الطواف" },
+  { type: "SAYII", en: "Sa'i", ar: "السعي" },
+  { type: "CUTTING_HAIR", en: "Cutting Hair", ar: "قص الشعر" },
+] as const;
+
+const UMRAH_BADAL_REASON_LABELS: Record<string, { en: string; ar: string }> = {
+  SICK: { en: "Sick", ar: "مريض" },
+  ELDERLY: { en: "Elderly", ar: "كبير سن" },
+  DECEASED: { en: "Deceased", ar: "متوفى" },
+};
+
+const UMRAH_BADAL_RELATION_LABELS: Record<string, { en: string; ar: string }> = {
+  MOTHER: { en: "Mother", ar: "الأم" },
+  FATHER: { en: "Father", ar: "الأب" },
+  HUSBAND: { en: "Husband", ar: "الزوج" },
+  WIFE: { en: "Wife", ar: "الزوجة" },
+  SON: { en: "Son", ar: "الابن" },
+  DAUGHTER: { en: "Daughter", ar: "الابنة" },
+  BROTHER: { en: "Brother", ar: "الأخ" },
+  SISTER: { en: "Sister", ar: "الأخت" },
+  GRANDFATHER: { en: "Grandfather", ar: "الجد" },
+  GRANDMOTHER: { en: "Grandmother", ar: "الجدة" },
+  UNCLE: { en: "Uncle", ar: "العم/الخال" },
+  AUNT: { en: "Aunt", ar: "العمة/الخالة" },
+  OTHER: { en: "Other", ar: "أخرى" },
+};
+
 export default function BookingDetailsPage() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
@@ -59,6 +91,7 @@ export default function BookingDetailsPage() {
   const hasAutoVerifiedRef = useRef(false);
 
   const [role, setRole] = useState<"CUSTOMER" | "PROVIDER" | "ADMIN" | null>(null);
+  const [viewerUserId, setViewerUserId] = useState<number | null>(null);
   const [booking, setBooking] = useState<Booking | null>(null);
   const [events, setEvents] = useState<BookingStatusEvent[]>([]);
   const [paymentEvents, setPaymentEvents] = useState<PaymentWebhookEvent[]>([]);
@@ -68,6 +101,8 @@ export default function BookingDetailsPage() {
   const [reviewRating, setReviewRating] = useState("5");
   const [reviewComment, setReviewComment] = useState("");
   const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<PaymentMethod>("CARD");
+  const [evidenceNotes, setEvidenceNotes] = useState<Record<string, string>>({});
+  const [evidenceFiles, setEvidenceFiles] = useState<Record<string, File | null>>({});
 
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
@@ -99,6 +134,7 @@ export default function BookingDetailsPage() {
 
       setStoredUser(me);
       setRole(me.role);
+      setViewerUserId(me.id);
       setBooking(bookingData);
       setEvents(eventData);
       setPaymentEvents(paymentEventData);
@@ -218,6 +254,46 @@ export default function BookingDetailsPage() {
     }
   }
 
+  async function handleUploadUmrahBadalEvidence(stageType: (typeof UMRAH_BADAL_EVIDENCE_STAGES)[number]["type"]) {
+    if (!booking) {
+      return;
+    }
+    const selectedFile = evidenceFiles[stageType];
+    if (!selectedFile) {
+      setError(t("Please choose a video file first.", "يرجى اختيار ملف فيديو أولاً."));
+      return;
+    }
+
+    setActionLoading(`evidence-${stageType}`);
+    setError(null);
+    setMessage(null);
+
+    try {
+      const token = getAuthToken();
+      if (!token) {
+        throw new Error(t("Please sign in first.", "يرجى تسجيل الدخول أولاً."));
+      }
+
+      await uploadUmrahBadalEvidence(token, booking.id, {
+        evidence_type: stageType,
+        video: selectedFile,
+        note: evidenceNotes[stageType] || "",
+      });
+      setMessage(
+        t(
+          `${pretty(stageType)} evidence uploaded successfully.`,
+          `تم رفع دليل ${pretty(stageType)} بنجاح.`
+        )
+      );
+      setEvidenceFiles((prev) => ({ ...prev, [stageType]: null }));
+      await loadBookingData();
+    } catch (err) {
+      setError(getErrorMessage(err));
+    } finally {
+      setActionLoading(null);
+    }
+  }
+
   async function handleOpenChat() {
     if (!booking) {
       return;
@@ -232,8 +308,20 @@ export default function BookingDetailsPage() {
         throw new Error(t("Please sign in first.", "يرجى تسجيل الدخول أولاً."));
       }
 
-      const thread = await createThread(token, booking.id);
-      router.push(`/messages/${thread.id}`);
+      try {
+        const thread = await createThread(token, booking.id);
+        router.push(`/messages/${thread.id}`);
+        return;
+      } catch (_createErr) {
+        // Fallback: thread may already exist; resolve by booking id.
+        const threadResponse = await listThreads(token);
+        const existing = threadResponse.results.find((item) => item.booking === booking.id);
+        if (existing) {
+          router.push(`/messages/${existing.id}`);
+          return;
+        }
+        throw _createErr;
+      }
     } catch (err) {
       setError(getErrorMessage(err));
     } finally {
@@ -409,9 +497,15 @@ export default function BookingDetailsPage() {
       return false;
     }
     if (role === "CUSTOMER") {
+      if (booking.service_type === "UMRAH_BADAL" && !booking.umrah_badal_evidence_complete) {
+        return false;
+      }
       return !booking.customer_completed_confirmed_at;
     }
     if (role === "PROVIDER") {
+      if (booking.service_type === "UMRAH_BADAL" && !booking.umrah_badal_evidence_complete) {
+        return false;
+      }
       return !booking.provider_completed_confirmed_at;
     }
     return false;
@@ -519,6 +613,20 @@ export default function BookingDetailsPage() {
           <h1 className="page-title">{t("Booking Details", "تفاصيل الحجز")}</h1>
           <p className="page-sub">{t("Manage booking progress, escrow state, messaging, disputes, and reviews.", "أدر تقدم الحجز وحالة الضمان والمحادثات والنزاعات والتقييمات.")}</p>
         </section>
+        <section className="panel tip-panel">
+          <h2 className="section-title">{t("Payment & Progress Tips", "إرشادات الدفع والتقدم")}</h2>
+          <ul className="checklist">
+            <li>{t("Use booking status and escrow status together to understand current stage.", "استخدم حالة الحجز وحالة الضمان معاً لفهم المرحلة الحالية.")}</li>
+            <li>{t("Open thread chat from this page to keep all communication tracked.", "افتح المحادثة من هذه الصفحة ليبقى التواصل موثقاً.")}</li>
+            <li>{t("If something is wrong, open a dispute with clear evidence and timeline.", "إذا حدثت مشكلة افتح نزاعاً مع أدلة واضحة وتسلسل زمني.")}</li>
+          </ul>
+          <p className="notice warn">
+            {t(
+              "Warning: Keep payments and messages inside the platform for protection and support.",
+              "تحذير: أبقِ الدفع والرسائل داخل المنصة للحماية والدعم."
+            )}
+          </p>
+        </section>
 
         {loading ? <section className="panel">{t("Loading booking...", "جاري تحميل الحجز...")}</section> : null}
         {error ? <p className="notice error">{error}</p> : null}
@@ -529,22 +637,43 @@ export default function BookingDetailsPage() {
             <section className="panel detail-grid">
               <article className="summary-card">
                 <h2 className="section-title">{booking.service_title}</h2>
-                <p className="page-sub mini">{t("Reference", "المرجع")}: {booking.reference}</p>
+                <p className="page-sub mini">{t("Reference", "المرجع")}: {resolveBookingDisplayReference(booking)}</p>
                 <p className="summary-price">
                   {booking.total_amount} {booking.service_currency}
                 </p>
                 <div className="price-breakdown">
                   <p className="page-sub mini">
-                    {t("Subtotal", "المبلغ الأساسي")}: {booking.subtotal_amount} {booking.service_currency}
+                    {t("Service Price", "سعر الخدمة")}: {booking.subtotal_amount} {booking.service_currency}
                   </p>
-                  <p className="page-sub mini">
-                    {t("Platform Fee (4%)", "رسوم المنصة (4٪)")}: {booking.platform_fee} {booking.service_currency}
-                  </p>
+                  {booking.pricing_policy_version === "v1_legacy_4pct_split" ? (
+                    <p className="page-sub mini">
+                      {t("Legacy Platform Fee", "رسوم المنصة (السابقة)")}: {booking.platform_fee} {booking.service_currency}
+                    </p>
+                  ) : (
+                    <>
+                      <p className="page-sub mini">
+                        {t("Processing Fee", "رسوم المعالجة")}: {booking.processing_fee_amount || "0.00"} {booking.service_currency}
+                      </p>
+                      {role === "PROVIDER" || role === "ADMIN" ? (
+                        <>
+                          <p className="page-sub mini">
+                            {t("Platform Commission (8%)", "عمولة المنصة (8٪)")}: -{booking.platform_fee} {booking.service_currency}
+                          </p>
+                          <p className="page-sub mini">
+                            {t("Provider Net Earnings (92%)", "صافي أرباح المزود (92٪)")}: {booking.provider_net_amount || booking.subtotal_amount} {booking.service_currency}
+                          </p>
+                        </>
+                      ) : null}
+                    </>
+                  )}
                 </div>
 
                 <div className="meta-row">
                   <span className={`status-pill status-${booking.status.toLowerCase()}`}>{pretty(booking.status)}</span>
                   <span className={`status-pill status-${booking.escrow_status.toLowerCase()}`}>{pretty(booking.escrow_status)}</span>
+                  {booking.settlement_closed ? (
+                    <span className="status-pill status-completed">{t("Settlement Closed", "التسوية مكتملة")}</span>
+                  ) : null}
                 </div>
 
                 <div className="meta-row">
@@ -554,8 +683,39 @@ export default function BookingDetailsPage() {
 
                 <p className="page-sub mini">{t("Requested Language", "اللغة المطلوبة")}: {booking.requested_language || t("No preference", "لا يوجد تفضيل")}</p>
                 <p className="page-sub mini">{t("Travel Date", "تاريخ السفر")}: {booking.travel_date || t("Not set", "غير محدد")}</p>
+                {booking.service_type === "ZIYARAH_GUIDE" ? (
+                  <p className="page-sub mini">{t("Ziyarah Place", "مكان الزيارة")}: {booking.ziyarah_place || t("Not set", "غير محدد")}</p>
+                ) : null}
                 <p className="page-sub mini">{t("Availability Slot", "موعد التوفر")}: {booking.availability_start_at ? `${new Date(booking.availability_start_at).toLocaleString()} - ${new Date(booking.availability_end_at || booking.availability_start_at).toLocaleString()}` : t("Not selected", "غير محدد")}</p>
                 <p className="page-sub mini">{t("Payment Reference", "مرجع الدفع")}: {booking.payment_reference || t("Not created yet", "لم يتم إنشاؤه بعد")}</p>
+                {booking.service_type === "UMRAH_BADAL" ? (
+                  <>
+                    <p className="page-sub mini">
+                      {t("Umrah Badal Reason", "سبب عمرة البدل")}:{" "}
+                      {booking.umrah_badal_reason
+                        ? t(
+                            UMRAH_BADAL_REASON_LABELS[booking.umrah_badal_reason]?.en || pretty(booking.umrah_badal_reason),
+                            UMRAH_BADAL_REASON_LABELS[booking.umrah_badal_reason]?.ar || pretty(booking.umrah_badal_reason)
+                          )
+                        : t("Not set", "غير محدد")}
+                    </p>
+                    <p className="page-sub mini">
+                      {t("Performed For", "تؤدى عن")}: {booking.umrah_badal_for_name || t("Not set", "غير محدد")}
+                    </p>
+                    <p className="page-sub mini">
+                      {t("Payer Name", "اسم الدافع")}: {booking.umrah_badal_paid_by_name || t("Not set", "غير محدد")}
+                    </p>
+                    <p className="page-sub mini">
+                      {t("Relationship", "صلة القرابة")}:{" "}
+                      {booking.umrah_badal_relationship
+                        ? t(
+                            UMRAH_BADAL_RELATION_LABELS[booking.umrah_badal_relationship]?.en || pretty(booking.umrah_badal_relationship),
+                            UMRAH_BADAL_RELATION_LABELS[booking.umrah_badal_relationship]?.ar || pretty(booking.umrah_badal_relationship)
+                          )
+                        : t("Not set", "غير محدد")}
+                    </p>
+                  </>
+                ) : null}
                 <p className="page-sub mini">
                   {t("Provider completion", "تأكيد المزود للإكمال")}:{" "}
                   {booking.provider_completed_confirmed_at ? new Date(booking.provider_completed_confirmed_at).toLocaleString() : t("Pending", "قيد الانتظار")}
@@ -568,6 +728,14 @@ export default function BookingDetailsPage() {
                   <p className="page-sub mini">
                     {t("Provider acceptance deadline", "الموعد النهائي لقبول المزود")}:{" "}
                     {new Date(booking.acceptance_deadline_at).toLocaleString()}
+                  </p>
+                ) : null}
+                {booking.service_type === "UMRAH_BADAL" ? (
+                  <p className="page-sub mini">
+                    {t("Umrah Badal evidence status", "حالة أدلة عمرة البدل")}:{" "}
+                    {booking.umrah_badal_evidence_complete
+                      ? t("All required videos uploaded", "تم رفع جميع المقاطع المطلوبة")
+                      : t("Waiting for all required videos", "بانتظار جميع المقاطع المطلوبة")}
                   </p>
                 ) : null}
               </article>
@@ -622,13 +790,19 @@ export default function BookingDetailsPage() {
                     <div className="payment-box">
                       <div className="price-breakdown">
                         <p className="page-sub mini">
-                          {t("Subtotal", "المبلغ الأساسي")}: {booking.subtotal_amount} {booking.service_currency}
+                          {t("Service Price", "سعر الخدمة")}: {booking.subtotal_amount} {booking.service_currency}
                         </p>
+                        {booking.pricing_policy_version === "v1_legacy_4pct_split" ? (
+                          <p className="page-sub mini">
+                            {t("Legacy Platform Fee", "رسوم المنصة (السابقة)")}: {booking.platform_fee} {booking.service_currency}
+                          </p>
+                        ) : (
+                          <p className="page-sub mini">
+                            {t("Processing Fee", "رسوم المعالجة")}: {booking.processing_fee_amount || "0.00"} {booking.service_currency}
+                          </p>
+                        )}
                         <p className="page-sub mini">
-                          {t("Platform Fee (4%)", "رسوم المنصة (4٪)")}: {booking.platform_fee} {booking.service_currency}
-                        </p>
-                        <p className="page-sub mini">
-                          {t("Total to pay", "إجمالي الدفع")}: {booking.total_amount} {booking.service_currency}
+                          {t("Total Payable", "المبلغ الإجمالي للدفع")}: {booking.total_amount} {booking.service_currency}
                         </p>
                       </div>
                       <p className="page-sub mini">
@@ -678,6 +852,12 @@ export default function BookingDetailsPage() {
                       </p>
                       <p className="page-sub mini">
                         {t(
+                          "If provider does not accept within 24 hours after payment, cancellation is automatic and refund is processed automatically.",
+                          "إذا لم يقبل المزود خلال 24 ساعة بعد الدفع، يتم الإلغاء تلقائياً ومعالجة الاسترداد تلقائياً."
+                        )}
+                      </p>
+                      <p className="page-sub mini">
+                        {t(
                           "Checkout is handled by Stripe. Apple Pay appears automatically when available on the device/browser.",
                           "يتم الدفع عبر Stripe. يظهر Apple Pay تلقائياً عند توفره على الجهاز والمتصفح."
                         )}
@@ -713,6 +893,15 @@ export default function BookingDetailsPage() {
                     </p>
                   ) : null}
 
+                  {booking.service_type === "UMRAH_BADAL" && !booking.umrah_badal_evidence_complete ? (
+                    <p className="page-sub mini">
+                      {t(
+                        "Completion approval is locked until all 4 Umrah Badal evidence videos are uploaded.",
+                        "تأكيد الإكمال مقفل حتى يتم رفع مقاطع أدلة عمرة البدل الأربعة."
+                      )}
+                    </p>
+                  ) : null}
+
                   <div className="quick-links">
                     <Link href={`/disputes?booking=${booking.id}`} className="btn btn-outline">
                       {t("Open Dispute", "فتح نزاع")}
@@ -724,6 +913,90 @@ export default function BookingDetailsPage() {
                 </div>
               </article>
             </section>
+
+            {booking.service_type === "UMRAH_BADAL" ? (
+              <section className="panel">
+                <h2 className="section-title">{t("Umrah Badal Proof Videos", "مقاطع إثبات عمرة البدل")}</h2>
+                <p className="page-sub mini">
+                  {t(
+                    "Provider must upload all 4 required videos. Customer can download each file before confirming completion.",
+                    "يجب على المزود رفع المقاطع الأربعة المطلوبة. يمكن للعميل تنزيل كل ملف قبل تأكيد الإكمال."
+                  )}
+                </p>
+                <div className="timeline-list">
+                  {UMRAH_BADAL_EVIDENCE_STAGES.map((stage) => {
+                    const existing = booking.umrah_badal_evidence.find((item) => item.evidence_type === stage.type);
+                    const stageLabel = t(stage.en, stage.ar);
+                    const isAssignedProvider = viewerUserId !== null && viewerUserId === booking.provider_user_id;
+                    const uploadActionKey = `evidence-${stage.type}`;
+                    return (
+                      <article key={stage.type} className="timeline-event">
+                        <p>
+                          <strong>{stageLabel}</strong>
+                        </p>
+                        {existing ? (
+                          <>
+                            <p className="page-sub mini">
+                              {t("Uploaded", "تم الرفع")}: {new Date(existing.updated_at).toLocaleString()}
+                            </p>
+                            <p className="page-sub mini">
+                              <a href={existing.video_url} target="_blank" rel="noopener noreferrer" download>
+                                {t("Download video proof", "تنزيل فيديو الإثبات")}
+                              </a>
+                            </p>
+                          </>
+                        ) : (
+                          <p className="page-sub mini">{t("Not uploaded yet.", "لم يتم الرفع بعد.")}</p>
+                        )}
+
+                        {isAssignedProvider ? (
+                          <div className="inline-actions-wrap">
+                            <input
+                              className="input"
+                              type="file"
+                              accept="video/*"
+                              onChange={(event) =>
+                                setEvidenceFiles((prev) => ({
+                                  ...prev,
+                                  [stage.type]: event.target.files?.[0] ?? null,
+                                }))
+                              }
+                            />
+                            <textarea
+                              className="textarea"
+                              rows={2}
+                              placeholder={t("Optional note", "ملاحظة اختيارية")}
+                              value={evidenceNotes[stage.type] || ""}
+                              onChange={(event) =>
+                                setEvidenceNotes((prev) => ({
+                                  ...prev,
+                                  [stage.type]: event.target.value,
+                                }))
+                              }
+                            />
+                            <button
+                              className="btn btn-outline"
+                              onClick={() => void handleUploadUmrahBadalEvidence(stage.type)}
+                              disabled={actionLoading === uploadActionKey}
+                            >
+                              {actionLoading === uploadActionKey
+                                ? t("Uploading...", "جارٍ الرفع...")
+                                : existing
+                                  ? t("Replace video", "استبدال الفيديو")
+                                  : t("Upload video", "رفع الفيديو")}
+                            </button>
+                          </div>
+                        ) : role === "PROVIDER" ? (
+                          <p className="page-sub mini">
+                            {t("Only the assigned provider for this booking can upload these videos.", "فقط المزود المعيّن لهذا الحجز يمكنه رفع هذه المقاطع.")}
+                          </p>
+                        ) : null}
+                      </article>
+                    );
+                  })}
+                </div>
+              </section>
+            ) : null}
 
             <section className="panel">
               <h2 className="section-title">{t("Service Lifecycle", "دورة الخدمة")}</h2>

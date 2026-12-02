@@ -1,31 +1,24 @@
 import type { Metadata } from "next";
-import { Noto_Kufi_Arabic, Fraunces, Plus_Jakarta_Sans } from "next/font/google";
+import { IBM_Plex_Sans_Arabic } from "next/font/google";
+import HeaderScrollState from "@/components/HeaderScrollState";
 import { LanguageProvider } from "@/components/LanguageProvider";
 import "./globals.css";
 import "./premium.css";
 
-const heading = Fraunces({
-  subsets: ["latin"],
-  variable: "--font-heading",
-  weight: ["500", "600", "700"]
-});
-
-const body = Plus_Jakarta_Sans({
-  subsets: ["latin"],
-  variable: "--font-body",
-  weight: ["400", "500", "600", "700", "800"]
-});
-
-const arabic = Noto_Kufi_Arabic({
+const arabic = IBM_Plex_Sans_Arabic({
   subsets: ["arabic"],
   variable: "--font-arabic",
   weight: ["400", "500", "600", "700"]
 });
 
 export const metadata: Metadata = {
-  title: "Umrah Link | Your trusted link to umrah support",
+  metadataBase: new URL("https://linkumrah.com"),
+  title: "Umrah Link | Connecting you to what matters",
   description:
-    "Umrah Link connects customers with verified providers for Umrah Badal, Ziyarah guides, and Umrah assistants through one trusted marketplace.",
+    "Pilgrimage support, personal learning and professional expertise — all in one trusted place",
+  alternates: {
+    canonical: "/"
+  },
   icons: {
     icon: "/umrah-link-logo.png",
     shortcut: "/umrah-link-logo.png",
@@ -39,8 +32,9 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
-      <body className={`${heading.variable} ${body.variable} ${arabic.variable}`}>
+    <html lang="en" dir="ltr">
+      <body className={arabic.variable}>
+        <HeaderScrollState />
         <LanguageProvider>{children}</LanguageProvider>
       </body>
     </html>

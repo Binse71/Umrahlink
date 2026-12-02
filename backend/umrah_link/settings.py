@@ -96,6 +96,8 @@ INSTALLED_APPS = [
     "disputes",
     "notifications",
     "payouts",
+    "core",
+    "learn",
 ]
 
 if USE_CLOUDINARY_MEDIA:
@@ -289,4 +291,26 @@ STRIPE_WEBHOOK_URL = os.getenv("STRIPE_WEBHOOK_URL", "").strip()
 STRIPE_SUCCESS_URL = os.getenv("STRIPE_SUCCESS_URL", "").strip()
 STRIPE_CANCEL_URL = os.getenv("STRIPE_CANCEL_URL", "").strip()
 STRIPE_WEBHOOK_TOLERANCE = int(os.getenv("STRIPE_WEBHOOK_TOLERANCE", "300"))
+
+# Session & CSRF Cookie Hardening
+SESSION_COOKIE_HTTPONLY = True
+SESSION_COOKIE_SAMESITE = "Lax"
+CSRF_COOKIE_SAMESITE = "Lax"
+CSRF_COOKIE_HTTPONLY = False
 FRONTEND_BASE_URL = os.getenv("FRONTEND_BASE_URL", "http://localhost:3000").strip()
+
+# Link Learn Phase 5.3+ Policies & Feature Flags
+ENABLE_LINK_LEARN_CHILD_BOOKINGS = os.getenv("ENABLE_LINK_LEARN_CHILD_BOOKINGS", "False").strip().lower() in ("1", "true", "yes")
+LINK_LEARN_PLATFORM_FEE_RATE = os.getenv("LINK_LEARN_PLATFORM_FEE_RATE", "0.08").strip()
+LINK_LEARN_MIN_CHECKOUT_WINDOW_MINUTES = int(os.getenv("LINK_LEARN_MIN_CHECKOUT_WINDOW_MINUTES", "30"))
+LINK_LEARN_ENABLE_MODEL_B = os.getenv("LINK_LEARN_ENABLE_MODEL_B", "False").strip().lower() in ("1", "true", "yes")
+LINK_LEARN_LIVE_PAYOUTS_ENABLED = os.getenv("LINK_LEARN_LIVE_PAYOUTS_ENABLED", "False").strip().lower() in ("1", "true", "yes")
+LINK_LEARN_MIN_WITHDRAWAL_USD = os.getenv("LINK_LEARN_MIN_WITHDRAWAL_USD", "25.00").strip()
+LINK_LEARN_GOOGLE_TOKEN_KEY = os.getenv("LINK_LEARN_GOOGLE_TOKEN_KEY", "").strip()
+GOOGLE_OAUTH_CLIENT_ID = os.getenv("GOOGLE_OAUTH_CLIENT_ID", "").strip()
+GOOGLE_OAUTH_CLIENT_SECRET = os.getenv("GOOGLE_OAUTH_CLIENT_SECRET", "").strip()
+GOOGLE_OAUTH_REDIRECT_URI = os.getenv(
+    "GOOGLE_OAUTH_REDIRECT_URI",
+    f"{FRONTEND_BASE_URL}/dashboard/learn/teacher?google_oauth=callback",
+).strip()
+LINK_LEARN_CRON_SECRET = os.getenv("LINK_LEARN_CRON_SECRET", "").strip()

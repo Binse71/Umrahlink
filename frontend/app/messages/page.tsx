@@ -8,6 +8,7 @@ import AppTopNav from "@/components/AppTopNav";
 import { useLanguage } from "@/components/LanguageProvider";
 import { Booking, BookingThread, createThread, getErrorMessage, getMe, listMyBookings, listThreads, logout } from "@/lib/api";
 import { clearAuth, getAuthToken, setStoredUser } from "@/lib/auth-client";
+import { resolveBookingDisplayReference } from "@/lib/booking-reference";
 import { withLocale } from "@/lib/i18n";
 
 function pretty(value: string) {
@@ -54,7 +55,20 @@ function MessagesPageContent() {
   }
 
   useEffect(() => {
+    let active = true;
     void loadMessagesHub();
+
+    const interval = window.setInterval(() => {
+      if (!active) {
+        return;
+      }
+      void loadMessagesHub();
+    }, 8000);
+
+    return () => {
+      active = false;
+      window.clearInterval(interval);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -173,7 +187,7 @@ function MessagesPageContent() {
                   {eligibleBookings.map((booking) => (
                     <article key={booking.id} className="panel compact-card">
                       <h3 className="section-title">{booking.service_title}</h3>
-                      <p className="page-sub mini">{t("Ref", "المرجع")}: {booking.reference}</p>
+                      <p className="page-sub mini">{t("Ref", "المرجع")}: {resolveBookingDisplayReference(booking)}</p>
                       <div className="meta-row">
                         <span className={`status-pill status-${booking.status.toLowerCase()}`}>{pretty(booking.status)}</span>
                         <span className={`status-pill status-${booking.escrow_status.toLowerCase()}`}>{pretty(booking.escrow_status)}</span>

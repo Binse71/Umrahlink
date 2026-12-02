@@ -68,7 +68,7 @@ class ProviderPayoutProfileSerializer(serializers.ModelSerializer):
 
 class PayoutLedgerSerializer(serializers.ModelSerializer):
     provider_name = serializers.CharField(source="provider.professional_name", read_only=True)
-    booking_reference = serializers.UUIDField(source="booking.reference", read_only=True)
+    booking_reference = serializers.CharField(source="booking.public_reference", read_only=True)
     approved_by_name = serializers.CharField(source="approved_by.get_full_name", read_only=True)
     paid_by_name = serializers.CharField(source="paid_by.get_full_name", read_only=True)
     payout_window_start_at = serializers.SerializerMethodField()

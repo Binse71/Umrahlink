@@ -11,11 +11,13 @@ import {
   CityScope,
   PayoutLedger,
   ProviderPayoutProfile,
+  AdminProviderProfile,
   Service,
   ServiceType,
   createService,
   getErrorMessage,
   getMe,
+  getMyProviderProfile,
   getMyPayoutProfile,
   listMyBookings,
   listPayoutLedger,
@@ -25,13 +27,22 @@ import {
   upsertMyPayoutProfile,
 } from "@/lib/api";
 import { clearAuth, getAuthToken, setStoredUser } from "@/lib/auth-client";
+import { resolveBookingDisplayReference } from "@/lib/booking-reference";
 import { withLocale } from "@/lib/i18n";
+import { INTERNATIONAL_LANGUAGES } from "@/lib/languages";
+import { ZIYARAH_PLACES_BY_CITY } from "@/lib/ziyarah-places";
 
 const STATUS_TRANSITIONS: Record<string, string[]> = {
   REQUESTED: ["ACCEPTED", "REJECTED", "CANCELLED"],
   ACCEPTED: ["IN_PROGRESS", "CANCELLED"],
   IN_PROGRESS: ["COMPLETED", "CANCELLED"],
 };
+
+const AUTO_SERVICE_TITLE_BY_TYPE: Partial<Record<ServiceType, string>> = {
+  UMRAH_BADAL: "Umrah Badal",
+  UMRAH_ASSISTANT: "Umrah Assistant",
+};
+const PROVIDER_ONBOARDING_SEEN_KEY = "umrah_link_onboarding_seen_provider_v1";
 
 function pretty(value: string) {
   return value.replaceAll("_", " ");
@@ -50,6 +61,7 @@ export default function ProviderDashboardPage() {
   const [services, setServices] = useState<Service[]>([]);
   const [payoutHistory, setPayoutHistory] = useState<PayoutLedger[]>([]);
   const [payoutProfile, setPayoutProfile] = useState<ProviderPayoutProfile | null>(null);
+  const [providerProfile, setProviderProfile] = useState<AdminProviderProfile | null>(null);
 
   const [activeTab, setActiveTab] = useState<ProviderTab>("BOOKINGS");
   const [bookingFilter, setBookingFilter] = useState<BookingFilter>("ALL");
@@ -58,7 +70,8 @@ export default function ProviderDashboardPage() {
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [cityScope, setCityScope] = useState<CityScope>("MAKKAH");
-  const [languages, setLanguages] = useState("Arabic, English");
+  const [ziyarahPlaces, setZiyarahPlaces] = useState<string[]>([]);
+  const [serviceLanguages, setServiceLanguages] = useState<string[]>([]);
   const [price, setPrice] = useState("250");
 
   const [payoutMethod, setPayoutMethod] = useState<"SAUDI_BANK" | "MPESA" | "USDT">("SAUDI_BANK");
@@ -76,6 +89,7 @@ export default function ProviderDashboardPage() {
   const [payoutSaving, setPayoutSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [showOnboarding, setShowOnboarding] = useState(false);
 
   const activeBookings = useMemo(
     () => bookings.filter((booking) => !["COMPLETED", "CANCELLED", "REJECTED"].includes(booking.status)).length,
@@ -94,6 +108,46 @@ export default function ProviderDashboardPage() {
     }
     return bookings.filter((booking) => booking.status === bookingFilter);
   }, [bookingFilter, bookings]);
+
+  const profileLanguageOptions = useMemo(
+    () =>
+      (providerProfile?.supported_languages || []).map((value) => {
+        const known = INTERNATIONAL_LANGUAGES.find((item) => item.value === value);
+        return {
+          value,
+          en: known?.en || value,
+          ar: known?.ar || value,
+        };
+      }),
+    [providerProfile]
+  );
+  const ziyarahPlaceOptions = useMemo(() => ZIYARAH_PLACES_BY_CITY[cityScope] || [], [cityScope]);
+
+  useEffect(() => {
+    const autoTitle = AUTO_SERVICE_TITLE_BY_TYPE[serviceType];
+    if (autoTitle) {
+      setTitle(autoTitle);
+      return;
+    }
+    setTitle((previous) => (Object.values(AUTO_SERVICE_TITLE_BY_TYPE).includes(previous) ? "" : previous));
+  }, [serviceType]);
+
+  const isAutoServiceTitle = Boolean(AUTO_SERVICE_TITLE_BY_TYPE[serviceType]);
+  const resolvedServiceTitle = AUTO_SERVICE_TITLE_BY_TYPE[serviceType] || title;
+
+  useEffect(() => {
+    if (serviceType !== "ZIYARAH_GUIDE") {
+      if (ziyarahPlaces.length > 0) {
+        setZiyarahPlaces([]);
+      }
+      return;
+    }
+    const allowed = new Set(ziyarahPlaceOptions);
+    const filtered = ziyarahPlaces.filter((place) => allowed.has(place));
+    if (filtered.length !== ziyarahPlaces.length) {
+      setZiyarahPlaces(filtered);
+    }
+  }, [serviceType, cityScope, ziyarahPlaceOptions, ziyarahPlaces]);
 
   function hydratePayoutForm(profile: ProviderPayoutProfile | null) {
     if (!profile) {
@@ -138,6 +192,12 @@ export default function ProviderDashboardPage() {
       setBookings(bookingResponse.results);
       setServices(serviceResponse.results);
       setPayoutHistory(payoutResponse.results);
+      try {
+        const profile = await getMyProviderProfile(token);
+        setProviderProfile(profile);
+      } catch {
+        setProviderProfile(null);
+      }
 
       try {
         const profile = await getMyPayoutProfile(token);
@@ -158,6 +218,20 @@ export default function ProviderDashboardPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  useEffect(() => {
+    if (typeof window === "undefined") {
+      return;
+    }
+    setShowOnboarding(window.localStorage.getItem(PROVIDER_ONBOARDING_SEEN_KEY) !== "1");
+  }, []);
+
+  function dismissOnboarding() {
+    setShowOnboarding(false);
+    if (typeof window !== "undefined") {
+      window.localStorage.setItem(PROVIDER_ONBOARDING_SEEN_KEY, "1");
+    }
+  }
+
   async function handleCreateService(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setSaving(true);
@@ -174,16 +248,46 @@ export default function ProviderDashboardPage() {
       if (Number.isNaN(parsedPrice) || parsedPrice <= 0) {
         throw new Error(t("Enter a valid USD price.", "أدخل سعراً صحيحاً بالدولار الأمريكي."));
       }
+      if (profileLanguageOptions.length === 0) {
+        throw new Error(
+          t(
+            "Please set your supported languages in profile first.",
+            "يرجى تحديد اللغات المدعومة في الملف الشخصي أولاً."
+          )
+        );
+      }
+      if (serviceLanguages.length === 0) {
+        throw new Error(
+          t(
+            "Choose at least one service language from your profile languages.",
+            "اختر لغة خدمة واحدة على الأقل من لغات ملفك الشخصي."
+          )
+        );
+      }
+      if (serviceType === "ZIYARAH_GUIDE" && ziyarahPlaces.length === 0) {
+        throw new Error(
+          t(
+            "Choose at least one Ziyarah place for this listing.",
+            "اختر موقع زيارة واحداً على الأقل لهذه الخدمة."
+          )
+        );
+      }
+      if (/(https?:\/\/|www\.)/i.test(description) || /\d/.test(description)) {
+        throw new Error(
+          t(
+            "Description must be normal text only (no links or numbers).",
+            "الوصف يجب أن يكون نصاً عادياً فقط (بدون روابط أو أرقام)."
+          )
+        );
+      }
 
       const created = await createService(token, {
         service_type: serviceType,
-        title,
+        title: AUTO_SERVICE_TITLE_BY_TYPE[serviceType] || title,
         description,
         city_scope: cityScope,
-        languages: languages
-          .split(",")
-          .map((item) => item.trim())
-          .filter(Boolean),
+        ziyarah_places: serviceType === "ZIYARAH_GUIDE" ? ziyarahPlaces : [],
+        languages: serviceLanguages,
         price_amount: parsedPrice,
         currency: "USD",
       });
@@ -191,6 +295,8 @@ export default function ProviderDashboardPage() {
       setMessage(t(`Service created: ${created.title}`, `تم إنشاء الخدمة: ${created.title}`));
       setTitle("");
       setDescription("");
+      setServiceLanguages([]);
+      setZiyarahPlaces([]);
       await loadDashboard();
     } catch (err) {
       setError(getErrorMessage(err));
@@ -284,6 +390,26 @@ export default function ProviderDashboardPage() {
       />
 
       <main className="container page-container provider-flow provider-dashboard">
+        {showOnboarding ? (
+          <section className="panel onboarding-panel">
+            <h2 className="section-title">{t("Provider Onboarding", "تهيئة حساب المزود")}</h2>
+            <p className="page-sub">{t("Complete these steps once to start receiving quality bookings.", "أكمل هذه الخطوات مرة واحدة لبدء استقبال حجوزات ذات جودة.")}</p>
+            <ul className="checklist">
+              <li>{t("Step 1: Complete profile details and upload your photo.", "الخطوة 1: أكمل بيانات الملف وارفع صورتك.")}</li>
+              <li>{t("Step 2: Publish at least one service with clear pricing.", "الخطوة 2: انشر خدمة واحدة على الأقل بسعر واضح.")}</li>
+              <li>{t("Step 3: Add availability slots and payout settings.", "الخطوة 3: أضف مواعيد التوفر وإعدادات السحب.")}</li>
+            </ul>
+            <div className="quick-links">
+              <Link href="/dashboard/provider/manage" className="btn btn-primary">
+                {t("Open Provider Setup", "افتح إعدادات المزود")}
+              </Link>
+              <button className="btn btn-outline" onClick={dismissOnboarding}>
+                {t("Got it", "فهمت")}
+              </button>
+            </div>
+          </section>
+        ) : null}
+
         <section className="panel provider-hero-panel provider-dashboard-hero fade-up" style={{ animationDelay: "0.08s" }}>
           <div className="provider-hero-grid">
             <div>
@@ -320,6 +446,15 @@ export default function ProviderDashboardPage() {
               </div>
             </aside>
           </div>
+        </section>
+
+        <section className="panel tip-panel">
+          <h2 className="section-title">{t("How It Works (Provider)", "كيف تعمل المنصة (للمزود)")}</h2>
+          <ul className="checklist">
+            <li>{t("Keep profile, languages, and city scope accurate so customers can find you.", "حافظ على دقة الملف واللغات ونطاق المدينة ليتمكن العملاء من العثور عليك.")}</li>
+            <li>{t("Respond to requests quickly and keep booking statuses updated.", "استجب للطلبات بسرعة وحدث حالة الحجز أولاً بأول.")}</li>
+            <li>{t("Track payout records and resolve any dispute evidence promptly.", "تابع سجلات السحب وتعامل سريعاً مع أدلة النزاعات.")}</li>
+          </ul>
         </section>
 
         <section className="panel provider-section-card fade-up" style={{ animationDelay: "0.14s" }}>
@@ -361,7 +496,18 @@ export default function ProviderDashboardPage() {
 
               <label className="field">
                 {t("Title", "العنوان")}
-                <input className="input" value={title} onChange={(event) => setTitle(event.target.value)} required />
+                <input
+                  className="input"
+                  value={resolvedServiceTitle}
+                  onChange={(event) => setTitle(event.target.value)}
+                  required
+                  disabled={isAutoServiceTitle}
+                />
+                {isAutoServiceTitle ? (
+                  <p className="page-sub mini">
+                    {t("Title is automatic for this service type.", "العنوان تلقائي لهذا النوع من الخدمة.")}
+                  </p>
+                ) : null}
               </label>
 
               <label className="field">
@@ -370,14 +516,67 @@ export default function ProviderDashboardPage() {
               </label>
             </div>
 
-            <label className="field">
-              {t("Languages (comma separated)", "اللغات (مفصولة بفاصلة)")}
-              <input className="input" value={languages} onChange={(event) => setLanguages(event.target.value)} required />
-            </label>
+            {serviceType === "ZIYARAH_GUIDE" ? (
+              <div className="field">
+                {t("Ziyarah Places", "أماكن الزيارة")}
+                <div className="language-check-grid">
+                  {ziyarahPlaceOptions.map((place) => (
+                    <label key={place} className="check-item">
+                      <input
+                        type="checkbox"
+                        checked={ziyarahPlaces.includes(place)}
+                        onChange={(event) => {
+                          const checked = event.target.checked;
+                          setZiyarahPlaces((prev) =>
+                            checked ? (prev.includes(place) ? prev : [...prev, place]) : prev.filter((item) => item !== place)
+                          );
+                        }}
+                      />
+                      <span>{place}</span>
+                    </label>
+                  ))}
+                </div>
+                <p className="page-sub mini">
+                  {t("Select all places you can guide in this city.", "اختر جميع الأماكن التي يمكنك الإرشاد فيها داخل هذه المدينة.")}
+                </p>
+              </div>
+            ) : null}
+
+            <div className="field">
+              {t("Service Languages (from profile)", "لغات الخدمة (من الملف الشخصي)")}
+              <div className="language-check-grid">
+                {profileLanguageOptions.length === 0 ? (
+                  <p className="page-sub mini">
+                    {t(
+                      "No supported languages in profile yet. Add them in Manage Profile first.",
+                      "لا توجد لغات مدعومة في الملف الشخصي بعد. أضفها أولاً في إدارة الملف."
+                    )}
+                  </p>
+                ) : null}
+                {profileLanguageOptions.map((languageOption) => (
+                  <label key={languageOption.value} className="check-item">
+                    <input
+                      type="checkbox"
+                      checked={serviceLanguages.includes(languageOption.value)}
+                      onChange={(event) => {
+                        const checked = event.target.checked;
+                        setServiceLanguages((prev) =>
+                          checked ? (prev.includes(languageOption.value) ? prev : [...prev, languageOption.value]) : prev.filter((item) => item !== languageOption.value)
+                        );
+                      }}
+                    />
+                    <span>{locale === "ar" ? languageOption.ar : languageOption.en}</span>
+                  </label>
+                ))}
+              </div>
+            </div>
 
             <label className="field">
               {t("Description", "الوصف")}
               <textarea className="textarea" rows={3} value={description} onChange={(event) => setDescription(event.target.value)} required />
+              <p className="page-sub mini">
+                {t("Use normal text only. Links and numbers are not allowed.", "استخدم نصاً عادياً فقط. الروابط والأرقام غير مسموحة.")}
+              </p>
             </label>
 
             <button className="btn btn-primary" type="submit" disabled={saving}>
@@ -414,7 +613,7 @@ export default function ProviderDashboardPage() {
                   return (
                     <article key={booking.id} className="panel booking-card-ui compact-card provider-booking-card">
                       <h3 className="section-title">{booking.service_title}</h3>
-                      <p className="page-sub mini">{t("Ref", "المرجع")}: {booking.reference}</p>
+                      <p className="page-sub mini">{t("Ref", "المرجع")}: {resolveBookingDisplayReference(booking)}</p>
                       <div className="meta-row">
                         <span className={`status-pill status-${booking.status.toLowerCase()}`}>{pretty(booking.status)}</span>
                         <span className={`status-pill status-${booking.escrow_status.toLowerCase()}`}>{pretty(booking.escrow_status)}</span>
@@ -538,9 +737,9 @@ export default function ProviderDashboardPage() {
                       <span className={`status-pill status-${payout.status.toLowerCase()}`}>{pretty(payout.status)}</span>
                       <span className="status-pill">{payout.payout_method || t("Not set", "غير محدد")}</span>
                     </div>
-                    <p className="page-sub mini">{t("Gross", "الإجمالي")}: {payout.gross_amount}</p>
-                    <p className="page-sub mini">{t("Platform Fee", "رسوم المنصة")}: {payout.platform_fee}</p>
-                    <p className="page-sub mini"><strong>{t("Net", "الصافي")}: {payout.net_amount}</strong></p>
+                    <p className="page-sub mini">{t("Gross Service Amount", "إجمالي مبلغ الخدمة")}: ${payout.gross_amount} USD</p>
+                    <p className="page-sub mini">{t("Platform Commission", "عمولة المنصة")}: -${payout.platform_fee} USD</p>
+                    <p className="page-sub mini"><strong>{t("Net Earnings", "صافي الأرباح")}: ${payout.net_amount} USD</strong></p>
                     {payout.payout_window_start_at ? (
                       <p className="page-sub mini">
                         {t("Payout Window", "نافذة السحب")}:{" "}

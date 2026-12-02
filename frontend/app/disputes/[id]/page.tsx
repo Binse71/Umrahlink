@@ -133,6 +133,20 @@ export default function DisputeDetailsPage() {
       />
 
       <main className="container page-container">
+        <section className="panel tip-panel">
+          <h2 className="section-title">{t("Evidence Tips", "إرشادات الأدلة")}</h2>
+          <ul className="checklist">
+            <li>{t("Upload original files when possible instead of external links.", "ارفع الملفات الأصلية قدر الإمكان بدلاً من الروابط الخارجية.")}</li>
+            <li>{t("Add short notes per evidence item describing what it proves.", "أضف ملاحظة قصيرة لكل دليل توضح ما الذي يثبته.")}</li>
+            <li>{t("Keep all communication in platform messages for traceability.", "أبقِ كل التواصل داخل رسائل المنصة لضمان التتبع.")}</li>
+          </ul>
+          <p className="notice warn">
+            {t(
+              "Warning: Do not upload sensitive documents unless required for the case.",
+              "تحذير: لا ترفع مستندات حساسة إلا إذا كانت مطلوبة للقضية."
+            )}
+          </p>
+        </section>
         {loading ? <section className="panel">{t("Loading dispute...", "جاري تحميل النزاع...")}</section> : null}
         {error ? <p className="notice error">{error}</p> : null}
         {message ? <p className="notice success">{message}</p> : null}

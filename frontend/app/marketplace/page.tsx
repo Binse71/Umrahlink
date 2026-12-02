@@ -1,239 +1,505 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { ArrowRight, BadgeCheck, SlidersHorizontal, Star } from "lucide-react";
 
 import AppTopNav from "@/components/AppTopNav";
 import { useLanguage } from "@/components/LanguageProvider";
-import { CityScope, ProviderAvailability, Service, ServiceType, getErrorMessage, listAvailability, listProviders, listServices } from "@/lib/api";
+import SiteFooter from "@/components/SiteFooter";
+import {
+  CityScope,
+  ProviderProfile,
+  Service,
+  ServiceType,
+  listProviders,
+  listServices,
+} from "@/lib/api";
 import { getStoredUser } from "@/lib/auth-client";
 import { withLocale } from "@/lib/i18n";
+import { INTERNATIONAL_LANGUAGES } from "@/lib/languages";
+import styles from "./marketplace.module.css";
 
-const SERVICE_TYPE_OPTIONS: ServiceType[] = ["UMRAH_BADAL", "ZIYARAH_GUIDE", "UMRAH_ASSISTANT"];
-const CITY_SCOPE_OPTIONS: CityScope[] = ["MAKKAH", "MADINAH"];
+type SortOption = "RECOMMENDED" | "PRICE_ASC" | "PRICE_DESC" | "RATING_DESC";
 
-function pretty(value: string) {
-  return value.replaceAll("_", " ");
+function serviceTypeLabel(type: ServiceType, t: (en: string, ar: string) => string) {
+  if (type === "UMRAH_BADAL") return t("Umrah Badal", "عمرة بدل");
+  if (type === "ZIYARAH_GUIDE") return t("Ziyarah Guide", "مرشد زيارة");
+  return t("Umrah Assistant", "مساعد عمرة");
 }
 
-export default function MarketplacePage() {
-  const { locale } = useLanguage();
-  const t = (enText: string, arText: string) => withLocale(locale, enText, arText);
-  const [services, setServices] = useState<Service[]>([]);
-  const [availabilitySlots, setAvailabilitySlots] = useState<ProviderAvailability[]>([]);
-  const [providerCount, setProviderCount] = useState(0);
+function serviceTypeImage(type: ServiceType) {
+  if (type === "UMRAH_BADAL") return "/images/division-umrah.jpg";
+  if (type === "ZIYARAH_GUIDE") return "/images/division-madinah.jpg";
+  return "/images/service-assistant.jpg";
+}
 
-  const [serviceType, setServiceType] = useState<ServiceType | "">("");
+function getInitials(name: string) {
+  return name
+    .split(" ")
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() || "")
+    .join("");
+}
+
+function MarketplaceContent() {
+  const { locale } = useLanguage();
+  const t = (en: string, ar: string) => withLocale(locale, en, ar);
+  const searchParams = useSearchParams();
+
+  const initialType = (searchParams.get("service_type") || "") as ServiceType | "";
+  const [serviceType, setServiceType] = useState<ServiceType | "">(initialType);
+  const [searchQuery, setSearchQuery] = useState("");
   const [cityScope, setCityScope] = useState<CityScope | "">("");
   const [language, setLanguage] = useState("");
   const [maxPrice, setMaxPrice] = useState("");
+  const [sortBy, setSortBy] = useState<SortOption>("RECOMMENDED");
+  const [filtersOpen, setFiltersOpen] = useState(false);
 
+  const [services, setServices] = useState<Service[]>([]);
+  const [providersById, setProvidersById] = useState<Record<number, ProviderProfile>>({});
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [apiError, setApiError] = useState(false);
 
-  const viewer = useMemo(() => getStoredUser(), []);
+  const storedUser = getStoredUser();
 
-  async function loadMarketplace() {
+  const loadMarketplace = useCallback(async () => {
     setLoading(true);
-    setError(null);
-
+    setApiError(false);
     try {
-      const parsedMaxPrice = Number.parseFloat(maxPrice);
-      const today = new Date();
-      const dateFrom = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
-      const [servicesResponse, providersResponse, availabilityResponse] = await Promise.all([
+      const parsedMaxPrice = maxPrice ? Number(maxPrice) : undefined;
+      const [svcRes, provRes] = await Promise.all([
         listServices({
           service_type: serviceType || undefined,
           city_scope: cityScope || undefined,
           language: language || undefined,
-          max_price: Number.isNaN(parsedMaxPrice) ? undefined : parsedMaxPrice
+          max_price: parsedMaxPrice && Number.isFinite(parsedMaxPrice) ? parsedMaxPrice : undefined,
         }),
-        listProviders({
-          language: language || undefined,
-          service_type: serviceType || undefined
-        }),
-        listAvailability({
-          service_type: serviceType || undefined,
-          city_scope: cityScope || undefined,
-          language: language || undefined,
-          available: 1,
-          date_from: dateFrom
-        })
+        listProviders(),
       ]);
-
-      setServices(servicesResponse.results);
-      setProviderCount(providersResponse.count);
-      setAvailabilitySlots(availabilityResponse.results);
-    } catch (err) {
-      setError(getErrorMessage(err));
+      setServices(svcRes.results || []);
+      const map: Record<number, ProviderProfile> = {};
+      for (const p of provRes.results || []) {
+        map[p.id] = p;
+      }
+      setProvidersById(map);
+    } catch {
+      setApiError(true);
     } finally {
       setLoading(false);
     }
-  }
+  }, [serviceType, cityScope, language, maxPrice]);
 
   useEffect(() => {
-    void loadMarketplace();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    loadMarketplace();
+  }, [loadMarketplace]);
 
-  function getServiceSlotCount(service: Service) {
-    return availabilitySlots.filter(
-      (slot) => slot.provider === service.provider && slot.service_type === service.service_type && slot.is_available
-    ).length;
+  const filteredAndSortedServices = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    const list = q
+      ? services.filter(
+          (svc) =>
+            svc.title.toLowerCase().includes(q) ||
+            svc.description.toLowerCase().includes(q) ||
+            svc.provider_name.toLowerCase().includes(q)
+        )
+      : [...services];
+
+    if (sortBy === "PRICE_ASC") {
+      list.sort((a, b) => Number.parseFloat(a.price_amount) - Number.parseFloat(b.price_amount));
+    } else if (sortBy === "PRICE_DESC") {
+      list.sort((a, b) => Number.parseFloat(b.price_amount) - Number.parseFloat(a.price_amount));
+    } else if (sortBy === "RATING_DESC") {
+      list.sort((a, b) => {
+        const ra = Number.parseFloat(providersById[a.provider]?.rating_average || "0");
+        const rb = Number.parseFloat(providersById[b.provider]?.rating_average || "0");
+        return rb - ra;
+      });
+    }
+    return list;
+  }, [services, searchQuery, sortBy, providersById]);
+
+  const activeSecondaryFilterCount = [language, maxPrice, sortBy !== "RECOMMENDED" ? sortBy : ""].filter(Boolean).length;
+  const hasAnyFilter = Boolean(serviceType || searchQuery || cityScope || language || maxPrice || sortBy !== "RECOMMENDED");
+
+  function resetFilters() {
+    setServiceType("");
+    setSearchQuery("");
+    setCityScope("");
+    setLanguage("");
+    setMaxPrice("");
+    setSortBy("RECOMMENDED");
   }
 
+  const editorialCategories: Array<{
+    type: ServiceType;
+    title: string;
+    desc: string;
+    image: string;
+    alt: string;
+  }> = [
+    {
+      type: "UMRAH_BADAL",
+      title: t("Umrah Badal", "عمرة بدل"),
+      desc: t("Pilgrimage performed on behalf of a loved one", "أداء العمرة نيابةً عن من تعذر عليه السفر"),
+      image: "/images/division-umrah.jpg",
+      alt: t("Masjid al-Haram in Makkah", "المسجد الحرام في مكة المكرمة"),
+    },
+    {
+      type: "ZIYARAH_GUIDE",
+      title: t("Ziyarah Guide", "مرشد زيارة"),
+      desc: t("Guided visits to historical sites in Makkah and Madinah", "جولات إرشادية للمواقع التاريخية في مكة والمدينة"),
+      image: "/images/division-madinah.jpg",
+      alt: t("Masjid an-Nabawi in Madinah", "المسجد النبوي في المدينة المنورة"),
+    },
+    {
+      type: "UMRAH_ASSISTANT",
+      title: t("Umrah Assistant", "مساعد عمرة"),
+      desc: t("Dedicated on-ground personal assistance", "مساعدة شخصية ميدانية مخصصة لاحتياجاتك"),
+      image: "/images/service-assistant.jpg",
+      alt: t("Umrah assistant guiding a pilgrim", "مساعد عمرة يرافق معتمراً"),
+    },
+  ];
+
   return (
-    <div className="app-shell">
-      <AppTopNav
-        links={[
-          { href: "/", label: "Home" },
-          { href: "/signin", label: "Sign In" },
-          { href: "/dashboard", label: "Dashboard" },
-          { href: "/bookings", label: "Bookings" }
-        ]}
-      />
+    <div className={styles.page}>
+      <AppTopNav />
 
-      <main className="container page-container">
-        <section className="panel">
-          <h1 className="page-title">{t("Marketplace", "السوق")}</h1>
-          <p className="page-sub">
-            {t("Browse verified providers, compare USD prices, language coverage, and ratings before booking.", "تصفح المزودين المعتمدين وقارن الأسعار بالدولار واللغات والتقييمات قبل الحجز.")}
-          </p>
-
-          <div className="kpi-grid">
-            <article>
-              <strong>{providerCount}</strong>
-              <span>{t("Verified Providers", "مزودون معتمدون")}</span>
-            </article>
-            <article>
-              <strong>{services.length}</strong>
-              <span>{t("Active Services", "خدمات نشطة")}</span>
-            </article>
-            <article>
-              <strong>USD</strong>
-              <span>{t("Unified Pricing", "تسعير موحد")}</span>
-            </article>
+      <main>
+        {/* Section A: Introduction */}
+        <section className={styles.introSection}>
+          <div className="ul-container">
+            <h1 className={styles.introTitle}>{t("Find the right support for your journey", "ابحث عن الدعم المناسب لرحلتك")}</h1>
+            <p className={styles.introSub}>{t("Connect with trusted providers in Makkah and Madinah", "تواصل مع مزودين موثوقين في مكة المكرمة والمدينة المنورة")}</p>
           </div>
-
-          <form
-            className="filter-grid"
-            onSubmit={(event) => {
-              event.preventDefault();
-              void loadMarketplace();
-            }}
-          >
-            <label className="field">
-              {t("Service Type", "نوع الخدمة")}
-              <select className="select" value={serviceType} onChange={(event) => setServiceType(event.target.value as ServiceType | "")}> 
-                <option value="">{t("All", "الكل")}</option>
-                {SERVICE_TYPE_OPTIONS.map((option) => (
-                  <option key={option} value={option}>
-                    {pretty(option)}
-                  </option>
-                ))}
-              </select>
-            </label>
-
-            <label className="field">
-              {t("City Scope", "نطاق المدينة")}
-              <select className="select" value={cityScope} onChange={(event) => setCityScope(event.target.value as CityScope | "")}> 
-                <option value="">{t("All", "الكل")}</option>
-                {CITY_SCOPE_OPTIONS.map((option) => (
-                  <option key={option} value={option}>
-                    {pretty(option)}
-                  </option>
-                ))}
-              </select>
-            </label>
-
-            <label className="field">
-              {t("Language", "اللغة")}
-              <input className="input" value={language} onChange={(event) => setLanguage(event.target.value)} placeholder={t("Arabic", "العربية")} />
-            </label>
-
-            <label className="field">
-              {t("Max Price (USD)", "أقصى سعر (USD)")}
-              <input
-                className="input"
-                value={maxPrice}
-                onChange={(event) => setMaxPrice(event.target.value)}
-                inputMode="decimal"
-                placeholder="500"
-              />
-            </label>
-
-            <button className="btn btn-primary" type="submit">
-              {t("Apply Filters", "تطبيق الفلاتر")}
-            </button>
-          </form>
-
-          <p className="page-sub mini">{t("Viewer", "المستخدم")}: {viewer ? `${viewer.username} (${viewer.role})` : t("Guest", "زائر")}</p>
         </section>
 
-        {loading ? <section className="panel">{t("Loading services...", "جاري تحميل الخدمات...")}</section> : null}
-        {error ? <p className="notice error">{error}</p> : null}
-
-        {!loading && !error ? (
-          <section className="cards-grid services-grid">
-            {services.length === 0 ? (
-              <article className="panel">{t("No services match your current filters.", "لا توجد خدمات تطابق الفلاتر الحالية.")}</article>
-            ) : (
-              services.map((service) => (
-                <article key={service.id} className="panel service-card">
-                  <div className="provider-inline-head">
-                    {service.provider_photo_url ? (
-                      <img
-                        src={service.provider_photo_url}
-                        alt={service.provider_name}
-                        className="provider-photo-sm"
+        {/* Section B: Three Editorial Service Categories */}
+        <section className={styles.categoriesSection} aria-label={t("Umrah service categories", "فئات خدمات العمرة")}>
+          <div className="ul-container">
+            <div className={styles.categoriesGrid}>
+              {editorialCategories.map((cat) => {
+                const isActive = serviceType === cat.type;
+                return (
+                  <button
+                    key={cat.type}
+                    type="button"
+                    aria-pressed={isActive}
+                    onClick={() => setServiceType(isActive ? "" : cat.type)}
+                    className={`${styles.categoryCard} ${isActive ? styles.categoryCardActive : ""}`}
+                  >
+                    <div className={styles.categoryMedia}>
+                      <Image
+                        src={cat.image}
+                        alt={cat.alt}
+                        width={960}
+                        height={600}
+                        className={styles.categoryImg}
                       />
-                    ) : (
-                      <div className="provider-photo-fallback provider-photo-sm">
-                        {(service.provider_name || "P").slice(0, 1).toUpperCase()}
+                    </div>
+                    <div className={styles.categoryBody}>
+                      <div>
+                        <h2 className={styles.categoryTitle}>{cat.title}</h2>
+                        <p className={styles.categoryDesc}>{cat.desc}</p>
                       </div>
+                      <ArrowRight size={17} className={`${styles.categoryArrow} icon-directional`} aria-hidden="true" />
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+
+        {/* Section C: Compact Airbnb-Inspired Search Bar & Popover */}
+        <section className={styles.searchSection} aria-label={t("Marketplace search", "بحث السوق")}>
+          <div className="ul-container">
+            <div className={styles.searchBarWrap}>
+              <div className={styles.searchBar}>
+                <div className={styles.searchSegment}>
+                  <label htmlFor="mp-search" className={styles.searchLabel}>
+                    {t("Search", "ابحث")}
+                  </label>
+                  <input
+                    id="mp-search"
+                    type="search"
+                    className={styles.searchInput}
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder={t("Services or providers", "الخدمات أو المزودون")}
+                  />
+                </div>
+
+                <div className={styles.searchSegment}>
+                  <label htmlFor="mp-city" className={styles.searchLabel}>
+                    {t("Location", "الموقع")}
+                  </label>
+                  <select
+                    id="mp-city"
+                    className={styles.searchSelect}
+                    value={cityScope}
+                    onChange={(e) => setCityScope(e.target.value as CityScope | "")}
+                  >
+                    <option value="">{t("Makkah & Madinah", "مكة والمدينة")}</option>
+                    <option value="MAKKAH">{t("Makkah", "مكة المكرمة")}</option>
+                    <option value="MADINAH">{t("Madinah", "المدينة المنورة")}</option>
+                  </select>
+                </div>
+
+                <div className={styles.searchSegment}>
+                  <label htmlFor="mp-category" className={styles.searchLabel}>
+                    {t("Category", "الفئة")}
+                  </label>
+                  <select
+                    id="mp-category"
+                    className={styles.searchSelect}
+                    value={serviceType}
+                    onChange={(e) => setServiceType(e.target.value as ServiceType | "")}
+                  >
+                    <option value="">{t("All services", "جميع الخدمات")}</option>
+                    <option value="UMRAH_BADAL">{t("Umrah Badal", "عمرة بدل")}</option>
+                    <option value="ZIYARAH_GUIDE">{t("Ziyarah Guide", "مرشد زيارة")}</option>
+                    <option value="UMRAH_ASSISTANT">{t("Umrah Assistant", "مساعد عمرة")}</option>
+                  </select>
+                </div>
+
+                <div className={styles.searchActions}>
+                  <button
+                    type="button"
+                    className={styles.filterToggleBtn}
+                    aria-expanded={filtersOpen}
+                    onClick={() => setFiltersOpen(!filtersOpen)}
+                  >
+                    <SlidersHorizontal size={15} aria-hidden="true" />
+                    <span>{t("Filters", "فلاتر")}</span>
+                    {activeSecondaryFilterCount > 0 && (
+                      <span className={styles.filterCountDot}>{activeSecondaryFilterCount}</span>
                     )}
-                    <p className="page-sub mini">{service.provider_name}</p>
-                  </div>
+                  </button>
+                  <button type="button" onClick={loadMarketplace} className="ul-btn ul-btn-primary ul-btn-sm" style={{ minHeight: "42px" }}>
+                    {t("Search", "بحث")}
+                  </button>
+                </div>
+              </div>
 
-                  <p className="eyebrow">{pretty(service.service_type)}</p>
-                  <h2 className="section-title">{service.title}</h2>
-                  <p className="page-sub mini">{service.description}</p>
-
-                  <div className="meta-row">
-                    <span>{t("Rating", "التقييم")}: {service.provider_rating}</span>
-                    <span>{t("City", "المدينة")}: {pretty(service.city_scope)}</span>
-                  </div>
-
-                  <div className="meta-row">
-                    <span>{t("Languages", "اللغات")}: {service.languages.join(", ") || t("Any", "أي لغة")}</span>
-                    <span>
-                      {t("Price", "السعر")}: {service.price_amount} {service.currency}
-                    </span>
-                    <span>{t("Available Slots", "المواعيد المتاحة")}: {getServiceSlotCount(service)}</span>
-                  </div>
-
-                  <div className="card-actions">
-                    <Link href={`/providers/${service.provider}`} className="inline-link">
-                      {t("View Provider", "عرض المزود")}
-                    </Link>
-
-                    {viewer?.role === "PROVIDER" ? (
-                      <span className="inline-note">{t("Customer accounts can book services.", "حسابات العملاء فقط يمكنها حجز الخدمات.")}</span>
-                    ) : (
-                      <Link
-                        href={viewer ? `/bookings/new?service=${service.id}` : "/signin"}
-                        className="btn btn-primary"
+              {filtersOpen && (
+                <div className={styles.filterPopover} role="region" aria-label={t("Additional filters", "فلاتر إضافية")}>
+                  <div className={styles.filterPopoverGrid}>
+                    <div className="field">
+                      <label htmlFor="mp-lang" className={styles.searchLabel}>
+                        {t("Language", "اللغة")}
+                      </label>
+                      <select
+                        id="mp-lang"
+                        className="select"
+                        value={language}
+                        onChange={(e) => setLanguage(e.target.value)}
                       >
-                        {viewer ? t("Book Service", "احجز الخدمة") : t("Sign In to Book", "سجّل الدخول للحجز")}
-                      </Link>
-                    )}
+                        <option value="">{t("Any language", "أي لغة")}</option>
+                        {INTERNATIONAL_LANGUAGES.map((lang) => (
+                          <option key={lang.value} value={lang.value}>
+                            {locale === "ar" ? lang.ar : lang.en}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div className="field">
+                      <label htmlFor="mp-budget" className={styles.searchLabel}>
+                        {t("Max budget (USD)", "الحد الأقصى للميزانية (USD)")}
+                      </label>
+                      <input
+                        id="mp-budget"
+                        type="number"
+                        min="1"
+                        step="1"
+                        className="input"
+                        value={maxPrice}
+                        onChange={(e) => setMaxPrice(e.target.value)}
+                        placeholder={t("Any price", "أي سعر")}
+                      />
+                    </div>
+
+                    <div className="field">
+                      <label htmlFor="mp-sort" className={styles.searchLabel}>
+                        {t("Sort by", "الترتيب حسب")}
+                      </label>
+                      <select
+                        id="mp-sort"
+                        className="select"
+                        value={sortBy}
+                        onChange={(e) => setSortBy(e.target.value as SortOption)}
+                      >
+                        <option value="RECOMMENDED">{t("Recommended", "الموصى به")}</option>
+                        <option value="PRICE_ASC">{t("Price: Low to High", "السعر: من الأقل إلى الأعلى")}</option>
+                        <option value="PRICE_DESC">{t("Price: High to Low", "السعر: من الأعلى إلى الأقل")}</option>
+                        <option value="RATING_DESC">{t("Top Rated", "الأعلى تقييماً")}</option>
+                      </select>
+                    </div>
                   </div>
-                </article>
-              ))
+
+                  <div className={styles.filterPopoverFooter}>
+                    <button type="button" onClick={resetFilters} className={styles.clearInlineBtn}>
+                      {t("Clear all filters", "مسح جميع الفلاتر")}
+                    </button>
+                    <button type="button" onClick={() => setFiltersOpen(false)} className="ul-btn ul-btn-primary ul-btn-sm">
+                      {t("Done", "تم")}
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        </section>
+
+        {/* Section D: Listings Grid */}
+        <section className={styles.resultsSection}>
+          <div className="ul-container">
+            {loading ? (
+              <div className={styles.stateCard}>
+                <h2>{t("Loading available services", "جاري تحميل الخدمات المتاحة")}</h2>
+                <p>{t("Fetching verified listings from the marketplace", "جاري جلب القوائم المعتمدة من السوق")}</p>
+              </div>
+            ) : apiError ? (
+              <div className={styles.stateCard} role="alert">
+                <h2>{t("Connection issue", "مشكلة في الاتصال")}</h2>
+                <p>
+                  {t(
+                    "Unable to reach the service directory right now. Please try again",
+                    "تعذر الوصول إلى دليل الخدمات في الوقت الحالي. يرجى المحاولة مرة أخرى"
+                  )}
+                </p>
+                <div className={styles.stateAction}>
+                  <button type="button" onClick={loadMarketplace} className="ul-btn ul-btn-primary ul-btn-sm">
+                    {t("Retry", "إعادة المحاولة")}
+                  </button>
+                </div>
+              </div>
+            ) : filteredAndSortedServices.length === 0 ? (
+              <div className={styles.stateCard}>
+                <h2>
+                  {hasAnyFilter
+                    ? t("No matching results", "لا توجد نتائج مطابقة")
+                    : t("No available services yet", "لا توجد خدمات متاحة حالياً")}
+                </h2>
+                <p>
+                  {hasAnyFilter
+                    ? t("Try adjusting your search, location, language, or budget filters", "جرّب تعديل البحث أو الموقع أو اللغة أو الميزانية")
+                    : t("Verified providers will appear here once listings are published", "سيظهر المزودون المعتمدون هنا بمجرد نشر الخدمات")}
+                </p>
+                {hasAnyFilter && (
+                  <div className={styles.stateAction}>
+                    <button type="button" onClick={resetFilters} className="ul-btn ul-btn-outline ul-btn-sm">
+                      {t("Reset Filters", "إعادة ضبط الفلاتر")}
+                    </button>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <>
+                <div className={styles.resultsHeader}>
+                  <span className={styles.resultsCount}>
+                    {filteredAndSortedServices.length} {t("services available", "خدمة متاحة")}
+                  </span>
+                  {hasAnyFilter && (
+                    <button type="button" onClick={resetFilters} className={styles.clearInlineBtn}>
+                      {t("Clear filters", "مسح الفلاتر")}
+                    </button>
+                  )}
+                </div>
+
+                <div className={styles.listingsGrid}>
+                  {filteredAndSortedServices.map((service) => {
+                    const provider = providersById[service.provider];
+                    const photoUrl = provider?.profile_photo_url;
+                    const rating = provider ? Number.parseFloat(provider.rating_average || "0") : 0;
+                    const reviewsCount = provider?.total_reviews || 0;
+
+                    return (
+                      <article key={service.id} className={styles.listingCard}>
+                        <Link href={`/services/${service.id}`} className={styles.listingMedia}>
+                          <Image
+                            src={serviceTypeImage(service.service_type)}
+                            alt={service.title}
+                            width={800}
+                            height={500}
+                            className={styles.listingImg}
+                          />
+                        </Link>
+
+                        <div className={styles.listingTopRow}>
+                          <span className={styles.listingCategory}>{serviceTypeLabel(service.service_type, t)}</span>
+                          {reviewsCount > 0 && (
+                            <span className={styles.listingRating}>
+                              <Star size={13} fill="currentColor" style={{ color: "var(--ul-gold)" }} aria-hidden="true" />
+                              {rating.toFixed(1)} ({reviewsCount})
+                            </span>
+                          )}
+                        </div>
+
+                        <h2 className={styles.listingTitle}>
+                          <Link href={`/services/${service.id}`}>{service.title}</Link>
+                        </h2>
+
+                        <div className={styles.listingProviderRow}>
+                          <div className={styles.providerAvatar}>
+                            {photoUrl ? (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img src={photoUrl} alt={service.provider_name} className={styles.providerAvatarImg} />
+                            ) : (
+                              <span>{getInitials(service.provider_name)}</span>
+                            )}
+                          </div>
+                          <Link href={`/providers/${service.provider}`} className={styles.providerName}>
+                            {service.provider_name}
+                          </Link>
+                          <BadgeCheck size={15} className={styles.verifiedIcon} aria-label={t("Verified provider", "مزود معتمد")} />
+                        </div>
+
+                        <p className={styles.listingMeta}>
+                          {service.city_scope === "MAKKAH" ? t("Makkah", "مكة") : t("Madinah", "المدينة")} • {service.duration_hours}h
+                          {service.languages.length > 0 ? ` • ${service.languages.slice(0, 3).join(", ")}` : ""}
+                        </p>
+
+                        <div className={styles.listingBottom}>
+                          <div>
+                            <span className={styles.listingPrice}>${service.price_amount}</span>
+                            <span className={styles.listingPriceUnit}>{service.currency}</span>
+                          </div>
+                          <div className={styles.listingLinks}>
+                            <Link href={`/services/${service.id}`} className={styles.detailLink}>
+                              {t("Details", "التفاصيل")}
+                            </Link>
+                            <Link
+                              href={storedUser ? `/bookings/new?service=${service.id}` : "/signin"}
+                              className="ul-btn ul-btn-primary ul-btn-sm"
+                            >
+                              {t("Book", "احجز")}
+                            </Link>
+                          </div>
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+              </>
             )}
-          </section>
-        ) : null}
+          </div>
+        </section>
       </main>
+
+      <SiteFooter />
     </div>
+  );
+}
+
+export default function MarketplacePage() {
+  return (
+    <Suspense fallback={<div className="ul-container" style={{ paddingBlock: "4rem" }}>Loading</div>}>
+      <MarketplaceContent />
+    </Suspense>
   );
 }

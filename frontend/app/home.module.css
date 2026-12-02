@@ -1,0 +1,546 @@
+.page {
+  background-color: var(--ul-white);
+  color: var(--ul-graphite);
+  min-height: 100vh;
+}
+
+/* ==========================================================================
+   Section 2: Main Editorial Hero
+   ========================================================================== */
+.hero {
+  background-color: var(--ul-soft-grey);
+  overflow: hidden;
+  padding-block: 5.25rem 7.5rem;
+  position: relative;
+}
+
+.heroMedia {
+  inset-block: 0;
+  inset-inline-end: 0;
+  position: absolute;
+  width: 60%;
+  z-index: 1;
+}
+
+.heroImage {
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  width: 100%;
+}
+
+.heroFade {
+  background: linear-gradient(
+    to right,
+    var(--ul-soft-grey) 0%,
+    rgba(245, 245, 247, 0.88) 14%,
+    rgba(245, 245, 247, 0.25) 34%,
+    rgba(245, 245, 247, 0) 56%
+  );
+  inset: 0;
+  position: absolute;
+  z-index: 2;
+}
+
+:global(html[dir="rtl"]) .heroFade {
+  background: linear-gradient(
+    to left,
+    var(--ul-soft-grey) 0%,
+    rgba(245, 245, 247, 0.88) 14%,
+    rgba(245, 245, 247, 0.25) 34%,
+    rgba(245, 245, 247, 0) 56%
+  );
+}
+
+.heroContent {
+  max-width: 520px;
+  position: relative;
+  z-index: 3;
+}
+
+.heroTitle {
+  color: var(--ul-graphite);
+  font-family: var(--font-heading);
+  font-size: var(--type-h1-size);
+  font-weight: 600;
+  letter-spacing: -0.028em;
+  line-height: 1.06;
+  margin-bottom: 1.25rem;
+}
+
+.heroCopy {
+  color: var(--ul-muted);
+  font-size: 1.125rem;
+  font-weight: 400;
+  line-height: 1.5;
+  margin-bottom: 2.25rem;
+  max-width: 42ch;
+}
+
+.heroActions {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+/* ==========================================================================
+   Section 3: Three-Division Discovery (Borderless Editorial Panels)
+   ========================================================================== */
+.divisionsSection {
+  margin-top: -4rem;
+  padding-bottom: 3.5rem;
+  position: relative;
+  z-index: 10;
+}
+
+.divisionsGrid {
+  display: grid;
+  gap: 2rem;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.divisionCard {
+  background-color: var(--ul-white);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 4px 20px rgba(29, 29, 31, 0.04);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  transition: transform 200ms ease, box-shadow 200ms ease;
+}
+
+.divisionCard:hover {
+  box-shadow: 0 12px 32px rgba(29, 29, 31, 0.08);
+  transform: translateY(-2px);
+}
+
+.divisionMedia {
+  aspect-ratio: 16 / 10;
+  background-color: var(--ul-soft-grey);
+  overflow: hidden;
+  width: 100%;
+}
+
+.divisionImg {
+  height: 100%;
+  object-fit: cover;
+  transition: transform 320ms ease;
+  width: 100%;
+}
+
+.divisionCard:hover .divisionImg {
+  transform: scale(1.02);
+}
+
+.divisionBody {
+  align-items: flex-start;
+  display: flex;
+  flex: 1;
+  gap: 1rem;
+  justify-content: space-between;
+  padding: 1.35rem 1.25rem 1.5rem;
+}
+
+.divisionTitle {
+  color: var(--ul-graphite);
+  font-size: 1.1875rem;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  margin-bottom: 0.3rem;
+}
+
+.divisionDesc {
+  color: var(--ul-muted);
+  font-size: 0.9375rem;
+  line-height: 1.45;
+}
+
+.divisionStatus {
+  color: var(--ul-gold);
+  display: inline-block;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  margin-top: 0.55rem;
+}
+
+.divisionArrow {
+  align-items: center;
+  color: var(--ul-muted);
+  display: inline-flex;
+  flex-shrink: 0;
+  height: 32px;
+  justify-content: center;
+  margin-top: 0.1rem;
+  transition: color 160ms ease, transform 160ms ease;
+  width: 32px;
+}
+
+.divisionCard:hover .divisionArrow {
+  color: var(--ul-green);
+  transform: translateX(3px);
+}
+
+:global(html[dir="rtl"]) .divisionCard:hover .divisionArrow {
+  transform: translateX(-3px);
+}
+
+/* ==========================================================================
+   Section 4: Horizontal Trust Strip
+   ========================================================================== */
+.trustSection {
+  border-bottom: 1px solid rgba(29, 29, 31, 0.08);
+  padding-block: 2rem 3.5rem;
+}
+
+.trustGrid {
+  display: grid;
+  gap: 2rem;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.trustItem {
+  align-items: flex-start;
+  display: flex;
+  gap: 0.85rem;
+}
+
+.trustIcon {
+  color: var(--ul-gold);
+  flex-shrink: 0;
+  margin-top: 0.15rem;
+}
+
+.trustItem h3 {
+  color: var(--ul-graphite);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  margin-bottom: 0.2rem;
+}
+
+.trustItem p {
+  color: var(--ul-muted);
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+
+/* ==========================================================================
+   Shared Editorial Section Layout
+   ========================================================================== */
+.section {
+  padding-block: 5.5rem;
+}
+
+.sectionSoft {
+  background-color: var(--ul-soft-grey);
+  padding-block: 5.5rem;
+}
+
+.sectionHeader {
+  align-items: flex-end;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.5rem;
+  justify-content: space-between;
+  margin-bottom: 3rem;
+}
+
+.sectionTitle {
+  color: var(--ul-graphite);
+  font-family: var(--font-heading);
+  font-size: var(--type-h2-size);
+  font-weight: 600;
+  letter-spacing: -0.022em;
+  line-height: 1.12;
+}
+
+.sectionLead {
+  color: var(--ul-muted);
+  font-size: 1.0625rem;
+  line-height: 1.55;
+  margin-top: 0.75rem;
+  max-width: 52ch;
+}
+
+/* ==========================================================================
+   Section 5: Umrah Services Editorial Presentation
+   ========================================================================== */
+.umrahShowcase {
+  align-items: center;
+  display: grid;
+  gap: 4rem;
+  grid-template-columns: 1.05fr 1fr;
+}
+
+.umrahPhotoWrap {
+  aspect-ratio: 16 / 10;
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  width: 100%;
+}
+
+.umrahPhoto {
+  height: 100%;
+  object-fit: cover;
+  width: 100%;
+}
+
+.umrahServiceList {
+  display: flex;
+  flex-direction: column;
+  gap: 1.75rem;
+}
+
+.umrahServiceItem {
+  border-bottom: 1px solid rgba(29, 29, 31, 0.08);
+  padding-bottom: 1.5rem;
+}
+
+.umrahServiceItem:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+.umrahServiceItem h3 {
+  color: var(--ul-graphite);
+  font-size: 1.125rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  margin-bottom: 0.35rem;
+}
+
+.umrahServiceItem p {
+  color: var(--ul-muted);
+  font-size: 0.9375rem;
+  line-height: 1.5;
+}
+
+.liveServicesGrid {
+  display: grid;
+  gap: 1.5rem;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-top: 3.5rem;
+}
+
+.serviceCard {
+  background-color: var(--ul-soft-grey);
+  border-radius: var(--radius-lg);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 1.5rem;
+}
+
+.serviceTypeLabel {
+  color: var(--ul-green);
+  font-size: 0.75rem;
+  font-weight: 600;
+  margin-bottom: 0.45rem;
+}
+
+.serviceTitle {
+  color: var(--ul-graphite);
+  font-size: 1.0625rem;
+  font-weight: 600;
+  margin-bottom: 0.35rem;
+}
+
+.serviceMeta {
+  color: var(--ul-muted);
+  font-size: 0.875rem;
+  margin-bottom: 1.25rem;
+}
+
+.serviceFooter {
+  align-items: center;
+  display: flex;
+  justify-content: space-between;
+}
+
+.servicePrice {
+  color: var(--ul-graphite);
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+
+.emptyInline {
+  color: var(--ul-muted);
+  font-size: 0.9375rem;
+  margin-top: 2.5rem;
+}
+
+.emptyInlineLink {
+  color: var(--ul-green);
+  font-weight: 500;
+  margin-inline-start: 0.4rem;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* ==========================================================================
+   Sections 6 & 7: Link Learn & Link Requests (Borderless Editorial Splits)
+   ========================================================================== */
+.splitGrid {
+  align-items: center;
+  display: grid;
+  gap: 4rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.splitMedia {
+  aspect-ratio: 16 / 10;
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  width: 100%;
+}
+
+.splitImg {
+  height: 100%;
+  object-fit: cover;
+  width: 100%;
+}
+
+.comingSoonText {
+  color: var(--ul-gold);
+  display: inline-block;
+  font-size: 0.875rem;
+  font-weight: 500;
+  margin-bottom: 0.65rem;
+}
+
+.editorialCategoryGrid {
+  display: grid;
+  gap: 1.25rem 2.5rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  list-style: none;
+  margin-top: 2rem;
+}
+
+.editorialCategoryItem {
+  border-top: 1px solid rgba(29, 29, 31, 0.1);
+  padding-top: 0.85rem;
+}
+
+.editorialCategoryName {
+  color: var(--ul-graphite);
+  display: block;
+  font-size: 1rem;
+  font-weight: 500;
+}
+
+.editorialCategorySub {
+  color: var(--ul-muted);
+  display: block;
+  font-size: 0.84rem;
+  line-height: 1.4;
+  margin-top: 0.2rem;
+}
+
+/* ==========================================================================
+   Section 8: Provider Recruitment Band
+   ========================================================================== */
+.recruitBox {
+  align-items: center;
+  background-color: var(--ul-green);
+  border-radius: 10px;
+  color: var(--ul-white);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2.5rem;
+  justify-content: space-between;
+  padding: 3.5rem;
+}
+
+.recruitCopy {
+  max-width: 56ch;
+}
+
+.recruitCopy h2 {
+  color: var(--ul-white);
+  font-family: var(--font-heading);
+  font-size: var(--type-h2-size);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.14;
+  margin-bottom: 0.85rem;
+}
+
+.recruitCopy p {
+  color: rgba(255, 255, 255, 0.86);
+  font-size: 1rem;
+  line-height: 1.55;
+}
+
+.recruitBtn {
+  background-color: var(--ul-white);
+  color: var(--ul-green);
+}
+
+.recruitBtn:hover {
+  background-color: var(--ul-soft-grey);
+}
+
+/* ==========================================================================
+   Responsive Breakpoints
+   ========================================================================== */
+@media (max-width: 1024px) {
+  .hero {
+    padding-block: 3.25rem 3.5rem;
+  }
+
+  .heroMedia {
+    height: 320px;
+    margin-top: 2.25rem;
+    position: relative;
+    width: 100%;
+  }
+
+  .heroFade {
+    display: none;
+  }
+
+  .heroContent {
+    max-width: 100%;
+  }
+
+  .divisionsSection {
+    margin-top: 2rem;
+  }
+
+  .divisionsGrid,
+  .liveServicesGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .trustGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .umrahShowcase,
+  .splitGrid {
+    gap: 2.5rem;
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .hero {
+    padding-block: 2.5rem 2.75rem;
+  }
+
+  .divisionsGrid,
+  .trustGrid,
+  .liveServicesGrid,
+  .editorialCategoryGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .section,
+  .sectionSoft {
+    padding-block: 3.5rem;
+  }
+
+  .recruitBox {
+    padding: 2.25rem 1.5rem;
+  }
+}

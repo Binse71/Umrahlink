@@ -2,456 +2,438 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
   ArrowRight,
-  BadgeCheck,
-  CalendarClock,
-  CircleDollarSign,
-  Globe2,
-  Handshake,
-  Heart,
-  Languages,
-  MapPin,
-  MessageCircle,
+  Globe,
+  Headphones,
+  Lock,
+  Play,
   ShieldCheck,
-  Star,
-  Users,
-  Wallet
 } from "lucide-react";
 
-import LanguageSwitcher from "@/components/LanguageSwitcher";
+import AppTopNav from "@/components/AppTopNav";
 import { useLanguage } from "@/components/LanguageProvider";
-import { ApiUser, logout } from "@/lib/api";
-import { clearAuth, getAuthToken, getStoredUser } from "@/lib/auth-client";
+import SiteFooter from "@/components/SiteFooter";
+import { Service, ServiceType, listServices } from "@/lib/api";
+import { ENABLE_LINK_LEARN } from "@/lib/feature-flags";
 import { withLocale } from "@/lib/i18n";
+import styles from "./home.module.css";
 
-const processSteps = [
-  {
-    id: 1,
-    title: { en: "Tell Us Your Needs", ar: "أخبرنا باحتياجاتك" },
-    text: {
-      en: "Choose service type, travel date, city, and preferred language in under a minute.",
-      ar: "اختر نوع الخدمة وتاريخ السفر والمدينة واللغة المفضلة خلال أقل من دقيقة."
-    },
-    icon: CalendarClock
-  },
-  {
-    id: 2,
-    title: { en: "We Find Your Match", ar: "نجد لك المزود المناسب" },
-    text: {
-      en: "Compare verified providers by rating, language, pricing, and availability.",
-      ar: "قارن بين المزودين المعتمدين حسب التقييم واللغة والسعر والتوفر."
-    },
-    icon: Users
-  },
-  {
-    id: 3,
-    title: { en: "Book With Confidence", ar: "احجز بثقة" },
-    text: {
-      en: "Confirm your booking with protected payment and clear service terms.",
-      ar: "أكد حجزك مع دفع محمي وشروط خدمة واضحة."
-    },
-    icon: ShieldCheck
-  },
-  {
-    id: 4,
-    title: { en: "Begin Your Journey", ar: "ابدأ رحلتك" },
-    text: {
-      en: "Track booking updates, chat after payment, and complete with peace of mind.",
-      ar: "تابع تحديثات الحجز وابدأ المحادثة بعد الدفع وأكمل الخدمة بكل اطمئنان."
-    },
-    icon: Handshake
-  }
-];
-
-const trustCards = [
-  {
-    title: { en: "Verified Providers", ar: "مزودون معتمدون" },
-    text: {
-      en: "Provider onboarding includes profile checks and service moderation.",
-      ar: "تتضمن عملية اعتماد المزودين التحقق من الملفات ومراجعة الخدمات."
-    },
-    icon: BadgeCheck
-  },
-  {
-    title: { en: "Secure Payments", ar: "مدفوعات آمنة" },
-    text: {
-      en: "Escrow lifecycle: paid, held, completed, released or refunded.",
-      ar: "حالة الضمان: مدفوع، محتجز، مكتمل، مُفرج عنه أو مُسترد."
-    },
-    icon: Wallet
-  },
-  {
-    title: { en: "Real Reviews", ar: "تقييمات حقيقية" },
-    text: {
-      en: "Reviews are tied to completed bookings to protect trust quality.",
-      ar: "جميع التقييمات مرتبطة بحجوزات مكتملة لضمان الموثوقية."
-    },
-    icon: Star
-  },
-  {
-    title: { en: "Dispute Resolution", ar: "حل النزاعات" },
-    text: {
-      en: "Evidence upload and admin decisions are built directly into platform flows.",
-      ar: "رفع الأدلة وقرارات الإدارة مدمجة مباشرة داخل سير العمل في المنصة."
-    },
-    icon: MessageCircle
-  },
-  {
-    title: { en: "Major Languages", ar: "لغات عالمية" },
-    text: {
-      en: "Arabic, English, Urdu, French, Turkish, Malay, Indonesian and more.",
-      ar: "العربية والإنجليزية والأردية والفرنسية والتركية والماليزية والإندونيسية وغيرها."
-    },
-    icon: Languages
-  },
-  {
-    title: { en: "Transparent Pricing", ar: "أسعار واضحة" },
-    text: {
-      en: "Clear pricing in USD with no hidden service surprises.",
-      ar: "أسعار واضحة بالدولار الأمريكي بدون رسوم أو مفاجآت مخفية."
-    },
-    icon: CircleDollarSign
-  }
-];
-
-const languageList = {
-  en: ["Arabic", "English", "Urdu", "French", "Turkish", "Malay", "Indonesian", "Hindi", "Bengali", "Persian", "Swahili", "Spanish"],
-  ar: ["العربية", "الإنجليزية", "الأردية", "الفرنسية", "التركية", "الماليزية", "الإندونيسية", "الهندية", "البنغالية", "الفارسية", "السواحلية", "الإسبانية"]
-};
+function formatServiceType(type: ServiceType, t: (en: string, ar: string) => string) {
+  if (type === "UMRAH_BADAL") return t("Umrah Badal", "عمرة بدل");
+  if (type === "ZIYARAH_GUIDE") return t("Ziyarah Guide", "مرشد زيارة");
+  return t("Umrah Assistant", "مساعد عمرة");
+}
 
 export default function HomePage() {
-  const router = useRouter();
   const { locale } = useLanguage();
-  const [viewer, setViewer] = useState<ApiUser | null>(null);
-  const [signingOut, setSigningOut] = useState(false);
+  const t = (en: string, ar: string) => withLocale(locale, en, ar);
 
-  const t = (enText: string, arText: string) => withLocale(locale, enText, arText);
+  const [services, setServices] = useState<Service[]>([]);
+  const [loadingServices, setLoadingServices] = useState(true);
+  const [servicesError, setServicesError] = useState(false);
 
   useEffect(() => {
-    const syncViewer = () => setViewer(getStoredUser());
-    syncViewer();
-
-    window.addEventListener("focus", syncViewer);
-    window.addEventListener("storage", syncViewer);
+    let active = true;
+    listServices()
+      .then((res) => {
+        if (!active) return;
+        setServices((res.results || []).slice(0, 3));
+        setServicesError(false);
+      })
+      .catch(() => {
+        if (!active) return;
+        setServicesError(true);
+      })
+      .finally(() => {
+        if (active) setLoadingServices(false);
+      });
     return () => {
-      window.removeEventListener("focus", syncViewer);
-      window.removeEventListener("storage", syncViewer);
+      active = false;
     };
   }, []);
 
-  async function handleSignOut() {
-    setSigningOut(true);
-    try {
-      const token = getAuthToken();
-      if (token) {
-        await logout(token);
-      }
-    } catch {
-      // Keep client sign-out reliable even if backend is temporarily unreachable.
-    } finally {
-      clearAuth();
-      setViewer(null);
-      setSigningOut(false);
-      router.replace("/");
-    }
-  }
+  const learnCategories = [
+    t("Qur’an", "القرآن الكريم"),
+    t("Arabic", "اللغة العربية"),
+    t("English", "اللغة الإنجليزية"),
+    t("Islamic Studies", "الدراسات الإسلامية"),
+    t("Kids Learning", "تعليم الأطفال"),
+    t("Other Languages", "لغات أخرى"),
+  ];
+
+  const requestCategories = [
+    {
+      title: t("Technology & Development", "التقنية والتطوير"),
+      scope: t("Web, mobile & software delivery", "تطوير المواقع والتطبيقات والبرمجيات"),
+    },
+    {
+      title: t("Graphics & Design", "التصميم والجرافيك"),
+      scope: t("Brand identity, UI & visual assets", "الهوية البصرية وواجهات المستخدم"),
+    },
+    {
+      title: t("Writing & Translation", "الكتابة والترجمة"),
+      scope: t("Arabic and English editorial work", "التحرير والترجمة بين العربية والإنجليزية"),
+    },
+    {
+      title: t("Digital Marketing", "التسويق الرقمي"),
+      scope: t("Campaign strategy and content growth", "استراتيجيات الحملات ونمو المحتوى"),
+    },
+  ];
 
   return (
-    <div className="page-shell home-page">
-      <div className="bg-orb bg-orb-a" />
-      <div className="bg-orb bg-orb-b" />
-
-      <header className="container topbar fade-up" style={{ animationDelay: "0.08s" }}>
-        <Link href="/" className="brand brand-header" aria-label="Umrah Link Home">
-          <Image
-            src="/umrah-link-logo.png"
-            alt="Umrah Link logo"
-            width={660}
-            height={660}
-            className="brand-logo brand-logo-header"
-            priority
-          />
-        </Link>
-
-        <nav className="nav-links">
-          <a href="#how-it-works">{t("How It Works", "كيف تعمل المنصة")}</a>
-          <Link href="/marketplace">{t("Marketplace", "السوق")}</Link>
-          <a href="#why-us">{t("Why Umrah Link", "لماذا عمرة لينك")}</a>
-          <a href="#legal">{t("Legal", "القانوني")}</a>
-          <Link href="/signup/provider">{t("Become a Provider", "انضم كمزود خدمة")}</Link>
-        </nav>
-
-        <div className="top-actions">
-          <LanguageSwitcher />
-          {viewer ? (
-            <>
-              <Link href="/dashboard" className="btn btn-ghost">
-                {t("Dashboard", "لوحة التحكم")}
-              </Link>
-              <button className="btn btn-outline" onClick={() => void handleSignOut()} disabled={signingOut}>
-                {signingOut ? t("Signing out...", "جارٍ تسجيل الخروج...") : t("Sign Out", "تسجيل الخروج")}
-              </button>
-            </>
-          ) : (
-            <Link href="/signin" className="btn btn-ghost">
-              {t("Sign In", "تسجيل الدخول")}
-            </Link>
-          )}
-          <Link href="/marketplace" className="btn btn-primary">
-            {t("Book Now", "احجز الآن")}
-          </Link>
-        </div>
-      </header>
+    <div className={styles.page}>
+      <AppTopNav />
 
       <main>
-        <section className="container home-hero fade-up" style={{ animationDelay: "0.16s" }}>
-          <div className="hero-copy">
-            <p className="hero-badge">{t("Trusted by pilgrims worldwide", "موثوق من المعتمرين حول العالم")}</p>
-            <h1>
-              {t("Find Your Perfect", "اعثر على")}
-              <span> {t("Umrah Support", "خدمة عمرة المناسبة")}</span>
-            </h1>
-            <p className="hero-text">
-              {t(
-                "Umrah Link connects customers with verified providers for Umrah Badal, Ziyarah Guides in Makkah and Madinah, and Umrah Assistants through one secure platform.",
-                "تربط عمرة لينك العملاء بالمزودين المعتمدين لخدمات عمرة البدل ومرشدي الزيارة في مكة والمدينة ومساعدي العمرة عبر منصة واحدة آمنة."
-              )}
-            </p>
-
-            <div className="cta-row">
-              <Link href="/marketplace" className="btn btn-primary">
-                {t("Browse Providers", "تصفح المزودين")} <ArrowRight size={17} />
-              </Link>
-              <Link href="/signup/provider" className="btn btn-outline">
-                {t("Join as Provider", "انضم كمزود")}
-              </Link>
-            </div>
-
-            <div className="hero-metrics">
-              <div>
-                <p>150+</p>
-                <span>{t("Pilgrims Guided", "معتمر تمت خدمته")}</span>
-              </div>
-              <div>
-                <p>4.9</p>
-                <span>{t("Average Rating", "متوسط التقييم")}</span>
-              </div>
-              <div>
-                <p>20+</p>
-                <span>{t("Verified Providers", "مزود معتمد")}</span>
-              </div>
-            </div>
-          </div>
-
-          <aside className="hero-panel">
-            <div className="panel-head">
-              <p>{t("Get Matched in 2 Minutes", "احصل على المزود المناسب خلال دقيقتين")}</p>
-              <span>{t("Step 1 of 2", "الخطوة 1 من 2")}</span>
-            </div>
-
-            <div className="package-option">
-              <div>
-                <p>{t("Umrah Badal", "عمرة بدل")}</p>
-                <small>{t("Verified provider • Dedicated completion proof", "مزود معتمد • إثبات إتمام موثق")}</small>
-              </div>
-              <strong>$250</strong>
-            </div>
-
-            <div className="package-option active">
-              <div>
-                <p>{t("Ziyarah Guide (Makkah + Madinah)", "مرشد زيارة (مكة + المدينة)")}</p>
-                <small>{t("Most popular • Arabic, English, Urdu", "الأكثر طلباً • العربية والإنجليزية والأردية")}</small>
-              </div>
-              <strong>$180</strong>
-            </div>
-
-            <div className="package-option">
-              <div>
-                <p>{t("Umrah Assistant", "مساعد عمرة")}</p>
-                <small>{t("Airport support, rituals, local navigation", "دعم المطار والمناسك والتنقل المحلي")}</small>
-              </div>
-              <strong>$120</strong>
-            </div>
-
-            <div className="flow-note">
-              <Wallet size={16} />
-              <p>
-                {t("Escrow flow:", "مسار الضمان المالي:")} <strong>{t("Paid", "مدفوع")}</strong> → <strong>{t("Held", "محتجز")}</strong> →{" "}
-                <strong>{t("Completed", "مكتمل")}</strong>
+        {/* Section 2: Main Editorial Hero */}
+        <section className={styles.hero} aria-labelledby="hero-heading">
+          <div className="ul-container">
+            <div className={styles.heroContent}>
+              <h1 id="hero-heading" className={styles.heroTitle}>
+                {t("Connecting you to what matters", "نربطك بما يهمّك")}
+              </h1>
+              <p className={styles.heroCopy}>
+                {t(
+                  "Pilgrimage support, personal learning and professional expertise — all in one trusted place",
+                  "دعم العمرة والتعلّم الشخصي والخبرة المهنية — في منصة واحدة موثوقة"
+                )}
               </p>
+              <div className={styles.heroActions}>
+                <Link href="/marketplace" className="ul-btn ul-btn-primary">
+                  <span>{t("Explore Our Services", "استكشف خدماتنا")}</span>
+                  <ArrowRight size={16} className="icon-directional" aria-hidden="true" />
+                </Link>
+                <Link href="#how-it-works" className="ul-btn ul-btn-ghost">
+                  <Play size={14} aria-hidden="true" />
+                  <span>{t("How It Works", "كيف تعمل المنصة")}</span>
+                </Link>
+              </div>
             </div>
-          </aside>
-        </section>
+          </div>
 
-        <section className="container language-strip fade-up" style={{ animationDelay: "0.24s" }}>
-          <p>
-            <Globe2 size={17} /> {t("Language support across major international languages", "دعم لغوي شامل لأهم اللغات العالمية")}
-          </p>
-          <div>
-            {(locale === "ar" ? languageList.ar : languageList.en).map((language) => (
-              <span key={language}>{language}</span>
-            ))}
+          <div className={styles.heroMedia} aria-hidden="true">
+            <Image
+              src="/images/hero-makkah.jpg"
+              alt=""
+              width={1600}
+              height={900}
+              priority
+              className={styles.heroImage}
+            />
+            <div className={styles.heroFade} />
           </div>
         </section>
 
-        <section id="how-it-works" className="container section home-steps fade-up" style={{ animationDelay: "0.32s" }}>
-          <div className="section-head">
-            <h2>{t("How Umrah Link Works", "كيف تعمل عمرة لينك")}</h2>
-            <p>{t("Four simple steps to move from search to verified service delivery.", "أربع خطوات بسيطة من البحث حتى تقديم الخدمة الموثوقة.")}</p>
-          </div>
-
-          <div className="step-line" />
-          <div className="step-grid">
-            {processSteps.map((step) => {
-              const Icon = step.icon;
-              return (
-                <article key={step.id} className="step-card">
-                  <div className="step-top">
-                    <span>{step.id}</span>
-                    <Icon size={18} />
+        {/* Section 3: Three-Division Discovery */}
+        <section id="divisions" className={styles.divisionsSection} aria-label={t("Platform divisions", "أقسام المنصة")}>
+          <div className="ul-container">
+            <div className={styles.divisionsGrid}>
+              <Link href="/marketplace" className={styles.divisionCard}>
+                <div className={styles.divisionMedia}>
+                  <Image
+                    src="/images/division-umrah.jpg"
+                    alt={t("Masjid al-Haram in Makkah", "المسجد الحرام في مكة المكرمة")}
+                    width={960}
+                    height={600}
+                    className={styles.divisionImg}
+                  />
+                </div>
+                <div className={styles.divisionBody}>
+                  <div>
+                    <h2 className={styles.divisionTitle}>{t("Umrah Services", "خدمات العمرة")}</h2>
+                    <p className={styles.divisionDesc}>
+                      {t("Trusted support for your spiritual journey", "دعم موثوق لرحلتك الإيمانية")}
+                    </p>
                   </div>
-                  <h3>{withLocale(locale, step.title.en, step.title.ar)}</h3>
-                  <p>{withLocale(locale, step.text.en, step.text.ar)}</p>
-                </article>
-              );
-            })}
+                  <span className={styles.divisionArrow} aria-hidden="true">
+                    <ArrowRight size={18} className="icon-directional" />
+                  </span>
+                </div>
+              </Link>
+
+              <Link href={ENABLE_LINK_LEARN ? "/learn" : "#link-learn"} className={styles.divisionCard}>
+                <div className={styles.divisionMedia}>
+                  <Image
+                    src="/images/division-learn.jpg"
+                    alt={t("Private online tutoring session", "جلسة تعليمية خاصة عبر الإنترنت")}
+                    width={960}
+                    height={600}
+                    className={styles.divisionImg}
+                  />
+                </div>
+                <div className={styles.divisionBody}>
+                  <div>
+                    <h2 className={styles.divisionTitle}>{t("Link Learn", "لينك للتعلّم")}</h2>
+                    <p className={styles.divisionDesc}>
+                      {t("Knowledge without borders", "معرفة بلا حدود")}
+                    </p>
+                    {!ENABLE_LINK_LEARN && (
+                      <span className={styles.divisionStatus}>{t("Coming soon", "قريباً")}</span>
+                    )}
+                  </div>
+                  <span className={styles.divisionArrow} aria-hidden="true">
+                    <ArrowRight size={18} className="icon-directional" />
+                  </span>
+                </div>
+              </Link>
+
+              <Link href="#link-requests" className={styles.divisionCard}>
+                <div className={styles.divisionMedia}>
+                  <Image
+                    src="/images/division-requests.jpg"
+                    alt={t("Professional workspace", "مساحة عمل احترافية")}
+                    width={960}
+                    height={600}
+                    className={styles.divisionImg}
+                  />
+                </div>
+                <div className={styles.divisionBody}>
+                  <div>
+                    <h2 className={styles.divisionTitle}>{t("Link Requests", "لينك للطلبات")}</h2>
+                    <p className={styles.divisionDesc}>
+                      {t("One request, endless possibilities", "طلب واحد، إمكانات لا محدودة")}
+                    </p>
+                    <span className={styles.divisionStatus}>{t("Coming soon", "قريباً")}</span>
+                  </div>
+                  <span className={styles.divisionArrow} aria-hidden="true">
+                    <ArrowRight size={18} className="icon-directional" />
+                  </span>
+                </div>
+              </Link>
+            </div>
           </div>
         </section>
 
-        <section id="why-us" className="container section fade-up" style={{ animationDelay: "0.4s" }}>
-          <div className="section-head">
-            <h2>{t("Why Umrah Link?", "لماذا عمرة لينك؟")}</h2>
-            <p>{t("Built to make Umrah services accessible, trustworthy, and easy to book.", "منصة مصممة لتجعل خدمات العمرة متاحة وموثوقة وسهلة الحجز.")}</p>
-          </div>
-
-          <div className="trust-grid">
-            {trustCards.map((item) => {
-              const Icon = item.icon;
-              return (
-                <article key={item.title.en} className="trust-card">
-                  <Icon size={18} />
-                  <h3>{withLocale(locale, item.title.en, item.title.ar)}</h3>
-                  <p>{withLocale(locale, item.text.en, item.text.ar)}</p>
-                </article>
-              );
-            })}
+        {/* Section 4: Trust & Service Principles */}
+        <section id="about" className={styles.trustSection} aria-label={t("Platform principles", "مبادئ المنصة")}>
+          <div className="ul-container">
+            <div className={styles.trustGrid}>
+              <div className={styles.trustItem}>
+                <ShieldCheck size={20} strokeWidth={1.6} className={styles.trustIcon} aria-hidden="true" />
+                <div>
+                  <h3>{t("Verified Providers", "مزودون معتمدون")}</h3>
+                  <p>{t("Reviewed manually before listing services", "تتم مراجعتهم يدوياً قبل نشر الخدمات")}</p>
+                </div>
+              </div>
+              <div className={styles.trustItem}>
+                <Lock size={20} strokeWidth={1.6} className={styles.trustIcon} aria-hidden="true" />
+                <div>
+                  <h3>{t("Secure Payments", "مدفوعات آمنة")}</h3>
+                  <p>{t("Processed securely through Stripe checkout", "تُعالج بأمان عبر بوابة الدفع Stripe")}</p>
+                </div>
+              </div>
+              <div className={styles.trustItem}>
+                <Headphones size={20} strokeWidth={1.6} className={styles.trustIcon} aria-hidden="true" />
+                <div>
+                  <h3>{t("Dedicated Support", "دعم مخصص")}</h3>
+                  <p>{t("Structured messaging and dispute assistance", "مراسلة منظمة ومساعدة في حل النزاعات")}</p>
+                </div>
+              </div>
+              <div className={styles.trustItem}>
+                <Globe size={20} strokeWidth={1.6} className={styles.trustIcon} aria-hidden="true" />
+                <div>
+                  <h3>{t("International Access", "وصول عالمي")}</h3>
+                  <p>{t("Built in English and Arabic for global users", "مصممة بالعربية والإنجليزية للمستخدمين حول العالم")}</p>
+                </div>
+              </div>
+            </div>
           </div>
         </section>
 
-        <section className="container section provider-block fade-up" style={{ animationDelay: "0.48s" }}>
-          <div>
-            <p className="eyebrow">{t("Become a Verified Provider", "انضم كمزود معتمد")}</p>
-            <h2>{t("Share Your Knowledge, Guide Pilgrims", "شارك خبرتك وأرشد المعتمرين")}</h2>
-            <p>
-              {t(
-                "Create a professional profile, list your services, set USD pricing, and build your reputation through verified reviews.",
-                "أنشئ ملفاً مهنياً وعرّف خدماتك وحدد أسعارك بالدولار وابنِ سمعتك عبر التقييمات الموثوقة."
-              )}
-            </p>
-
-            <div className="provider-stats">
-              <article>
-                <strong>20+</strong>
-                <span>{t("Active Providers", "مزود نشط")}</span>
-              </article>
-              <article>
-                <strong>150+</strong>
-                <span>{t("Pilgrims Served", "معتمر تمت خدمته")}</span>
-              </article>
-              <article>
-                <strong>$1,000+</strong>
-                <span>{t("Top Monthly Earnings", "أعلى دخل شهري")}</span>
-              </article>
+        {/* Section 5: Existing Operational Umrah Services */}
+        <section className={styles.section} aria-labelledby="umrah-section-title">
+          <div className="ul-container">
+            <div className={styles.sectionHeader}>
+              <div>
+                <h2 id="umrah-section-title" className={styles.sectionTitle}>
+                  {t("Umrah Services", "خدمات العمرة")}
+                </h2>
+                <p className={styles.sectionLead}>
+                  {t(
+                    "Connect directly with verified providers in Makkah and Madinah, with provider-set pricing",
+                    "تواصل مباشرة مع مزودين معتمدين في مكة والمدينة بأسعار يحددها المزودون"
+                  )}
+                </p>
+              </div>
+              <Link href="/marketplace" className="ul-btn ul-btn-outline">
+                {t("Browse All Services", "تصفح جميع الخدمات")}
+              </Link>
             </div>
 
-            <Link href="/signup/provider" className="btn btn-primary">
-              {t("Apply to Join", "قدّم طلب الانضمام")} <ArrowRight size={17} />
-            </Link>
-          </div>
+            <div className={styles.umrahShowcase}>
+              <div className={styles.umrahPhotoWrap}>
+                <Image
+                  src="/images/division-madinah.jpg"
+                  alt={t("Masjid an-Nabawi in Madinah", "المسجد النبوي في المدينة المنورة")}
+                  width={1200}
+                  height={750}
+                  className={styles.umrahPhoto}
+                />
+              </div>
 
-          <div className="provider-side-card">
-            <h3>{t("Provider Benefits", "مزايا المزود")}</h3>
-            <ul>
-              <li>
-                <Heart size={15} /> {t("Flexible schedule", "جدول مرن")}
-              </li>
-              <li>
-                <MapPin size={15} /> {t("Makkah and Madinah demand", "طلب مرتفع في مكة والمدينة")}
-              </li>
-              <li>
-                <ShieldCheck size={15} /> {t("Secure payout protection", "حماية آمنة للمدفوعات")}
-              </li>
-              <li>
-                <CalendarClock size={15} /> {t("Real booking requests", "طلبات حجز حقيقية")}
-              </li>
-            </ul>
+              <div className={styles.umrahServiceList}>
+                <div className={styles.umrahServiceItem}>
+                  <h3>{t("Umrah Badal", "عمرة بدل")}</h3>
+                  <p>
+                    {t(
+                      "Performed on behalf of a loved one with structured stage evidence and confirmation",
+                      "تُؤدى نيابةً عن الغير مع توثيق منظم للمراحل وتأكيد الإتمام"
+                    )}
+                  </p>
+                </div>
+                <div className={styles.umrahServiceItem}>
+                  <h3>{t("Ziyarah Guide", "مرشد زيارة")}</h3>
+                  <p>
+                    {t(
+                      "Guided visits to significant historical sites in Makkah and Madinah",
+                      "جولات إرشادية إلى المواقع التاريخية المهمة في مكة المكرمة والمدينة المنورة"
+                    )}
+                  </p>
+                </div>
+                <div className={styles.umrahServiceItem}>
+                  <h3>{t("Umrah Assistant", "مساعد عمرة")}</h3>
+                  <p>
+                    {t(
+                      "Dedicated on-ground personal assistance tailored to your needs and language",
+                      "مساعدة شخصية ميدانية مخصصة وفق احتياجاتك ولغتك"
+                    )}
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {!loadingServices && !servicesError && services.length > 0 ? (
+              <div className={styles.liveServicesGrid}>
+                {services.map((service) => (
+                  <article key={service.id} className={styles.serviceCard}>
+                    <div>
+                      <p className={styles.serviceTypeLabel}>{formatServiceType(service.service_type, t)}</p>
+                      <h3 className={styles.serviceTitle}>{service.title}</h3>
+                      <p className={styles.serviceMeta}>
+                        {service.provider_name} • {service.city_scope}
+                      </p>
+                    </div>
+                    <div className={styles.serviceFooter}>
+                      <span className={styles.servicePrice}>${service.price_amount} USD</span>
+                      <Link href={`/providers/${service.provider}`} className="ul-btn ul-btn-outline ul-btn-sm">
+                        {t("View", "عرض")}
+                      </Link>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            ) : !loadingServices && (
+              <p className={styles.emptyInline}>
+                {t("View active provider listings and availability directly in the", "استعرض قوائم المزودين المتاحة مباشرة في")}
+                <Link href="/marketplace" className={styles.emptyInlineLink}>
+                  {t("Umrah Services marketplace", "سوق خدمات العمرة")}
+                </Link>
+              </p>
+            )}
           </div>
         </section>
 
-        <section id="legal" className="container section legal-row fade-up" style={{ animationDelay: "0.56s" }}>
-          <article>
-            <h3>{t("Legal Position", "الوضع القانوني")}</h3>
-            <p>
-              {t(
-                "Umrah Link is an online marketplace connecting customers seeking Umrah-related services with independent service providers in Saudi Arabia. The platform acts solely as an intermediary and provides digital tools for listing, booking, communication, and profile management.",
-                "عمرة لينك منصة إلكترونية تربط العملاء الباحثين عن خدمات العمرة بمزودي خدمات مستقلين في المملكة العربية السعودية. تعمل المنصة كوسيط فقط وتوفر أدوات رقمية للإدراج والحجز والتواصل وإدارة الملفات الشخصية."
-              )}
-            </p>
-          </article>
+        {/* Section 6: Link Learn Introduction */}
+        <section id="link-learn" className={styles.sectionSoft} aria-labelledby="learn-section-title">
+          <div className="ul-container">
+            <div className={styles.splitGrid}>
+              <div>
+                <span className={styles.comingSoonText}>{t("Coming soon", "قريباً")}</span>
+                <h2 id="learn-section-title" className={styles.sectionTitle}>
+                  {t("Knowledge without borders", "معرفة بلا حدود")}
+                </h2>
+                <p className={styles.sectionLead}>
+                  {t(
+                    "Link Learn will connect students and parents with verified private tutors for structured 1-on-1 online lessons",
+                    "سيربط قسم لينك للتعلّم الطلاب وأولياء الأمور بمعلمين معتمدين لدروس خصوصية منظمة عبر الإنترنت"
+                  )}
+                </p>
+                <ul className={styles.editorialCategoryGrid}>
+                  {learnCategories.map((cat) => (
+                    <li key={cat} className={styles.editorialCategoryItem}>
+                      <span className={styles.editorialCategoryName}>{cat}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+              <div className={styles.splitMedia}>
+                <Image
+                  src="/images/division-learn.jpg"
+                  alt={t("Link Learn private tutoring", "دروس لينك للتعلّم")}
+                  width={960}
+                  height={600}
+                  className={styles.splitImg}
+                />
+              </div>
+            </div>
+          </div>
         </section>
 
-        <section className="container cta-block fade-up" style={{ animationDelay: "0.64s" }}>
-          <div>
-            <p className="eyebrow light">{t("Your trusted link to umrah support", "رابطك الموثوق لدعم العمرة")}</p>
-            <h2>{t("Ready to start your sacred journey?", "جاهز لبدء رحلتك الروحانية؟")}</h2>
-            <p>{t("Compare verified providers and book in minutes through one unified platform.", "قارن بين المزودين المعتمدين واحجز خلال دقائق عبر منصة موحدة.")}</p>
+        {/* Section 7: Link Requests Introduction */}
+        <section id="link-requests" className={styles.section} aria-labelledby="requests-section-title">
+          <div className="ul-container">
+            <div className={styles.splitGrid}>
+              <div className={styles.splitMedia}>
+                <Image
+                  src="/images/requests-collab.jpg"
+                  alt={t("Professionals collaborating in a studio", "تعاون مهني في مساحة عمل")}
+                  width={1200}
+                  height={750}
+                  className={styles.splitImg}
+                />
+              </div>
+              <div>
+                <span className={styles.comingSoonText}>{t("Coming soon", "قريباً")}</span>
+                <h2 id="requests-section-title" className={styles.sectionTitle}>
+                  {t("One request, endless possibilities", "طلب واحد، إمكانات لا محدودة")}
+                </h2>
+                <p className={styles.sectionLead}>
+                  {t(
+                    "Link Requests will bring fixed-price professional services and scoped custom quotations to one place — remote worldwide and eligible on-site work in Saudi Arabia",
+                    "سيجمع قسم لينك للطلبات الخدمات المهنية بأسعار ثابتة وعروض الأسعار المخصصة في مكان واحد — عن بُعد عالمياً وللأعمال الميدانية المؤهلة في المملكة العربية السعودية"
+                  )}
+                </p>
+                <ul className={styles.editorialCategoryGrid}>
+                  {requestCategories.map((cat) => (
+                    <li key={cat.title} className={styles.editorialCategoryItem}>
+                      <span className={styles.editorialCategoryName}>{cat.title}</span>
+                      <span className={styles.editorialCategorySub}>{cat.scope}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
           </div>
-          <Link href="/marketplace" className="btn btn-light">
-            {t("View Packages", "عرض الباقات")} <ArrowRight size={17} />
-          </Link>
+        </section>
+
+        {/* Section 8: Provider Recruitment */}
+        <section id="how-it-works" className={styles.sectionSoft} aria-labelledby="recruit-title">
+          <div className="ul-container">
+            <div className={styles.recruitBox}>
+              <div className={styles.recruitCopy}>
+                <h2 id="recruit-title">
+                  {t("Share your expertise with the world", "شارك خبرتك مع العالم")}
+                </h2>
+                <p>
+                  {t(
+                    "Provider registration is open now for verified Umrah Services providers. Teacher and professional service onboarding will open with Link Learn and Link Requests.",
+                    "التسجيل متاح الآن لمزودي خدمات العمرة المعتمدين، وسيُفتح تسجيل المعلمين ومزودي الخدمات المهنية مع إطلاق قسمي لينك للتعلّم ولينك للطلبات."
+                  )}
+                </p>
+              </div>
+              <Link href="/signup/provider" className={`ul-btn ${styles.recruitBtn}`}>
+                <span>{t("Become a Provider", "انضم كمزود خدمة")}</span>
+                <ArrowRight size={16} className="icon-directional" aria-hidden="true" />
+              </Link>
+            </div>
+          </div>
         </section>
       </main>
 
-      <footer className="footer">
-        <div className="container footer-grid">
-          <div>
-            <div className="brand footer-brand">
-              <Image
-                src="/umrah-link-logo.png"
-                alt="Umrah Link logo"
-                width={660}
-                height={660}
-                className="brand-logo brand-logo-footer"
-              />
-            </div>
-            <p className="footer-note">{t("Connecting pilgrims with verified Umrah support services worldwide.", "نربط المعتمرين بخدمات دعم عمرة موثوقة حول العالم.")}</p>
-          </div>
-
-          <div>
-            <p className="footer-heading">{t("Platform", "المنصة")}</p>
-            <p>{t("How It Works", "كيف تعمل")}</p>
-            <p>{t("Marketplace", "السوق")}</p>
-            <p>{t("Trust & Safety", "الثقة والأمان")}</p>
-          </div>
-
-          <div>
-            <p className="footer-heading">{t("Services", "الخدمات")}</p>
-            <p>{t("Umrah Badal", "عمرة بدل")}</p>
-            <p>{t("Ziyarah Guide", "مرشد زيارة")}</p>
-            <p>{t("Umrah Assistant", "مساعد عمرة")}</p>
-          </div>
-
-          <div>
-            <p className="footer-heading">{t("Support", "الدعم")}</p>
-            <p>support@umrahlink.com</p>
-            <p>{t("24/7 Availability", "متاح 24/7")}</p>
-            <p>{t("Legal & Privacy", "القانونية والخصوصية")}</p>
-          </div>
-        </div>
-      </footer>
+      {/* Section 9: Footer */}
+      <SiteFooter />
     </div>
   );
 }

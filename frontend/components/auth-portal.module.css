@@ -1,0 +1,464 @@
+.page {
+  background-color: var(--ul-white);
+  color: var(--ul-graphite);
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+.main {
+  flex: 1;
+  margin-inline: auto;
+  max-width: 440px;
+  padding: 3.5rem 1.25rem 3rem;
+  width: 100%;
+}
+
+.mainWide {
+  max-width: 680px;
+}
+
+.logoHeader {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 2rem;
+}
+
+.logoLink {
+  display: inline-flex;
+}
+
+.logoImg {
+  height: 82px;
+  object-fit: contain;
+  width: auto;
+}
+
+.authHeader {
+  margin-bottom: 2rem;
+  text-align: center;
+}
+
+.authTitle {
+  color: var(--ul-graphite);
+  font-family: var(--font-heading);
+  font-size: clamp(1.75rem, 3vw, 2.15rem);
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  line-height: 1.12;
+  margin-bottom: 0.45rem;
+}
+
+.authSub {
+  color: var(--ul-muted);
+  font-size: 0.95rem;
+  line-height: 1.5;
+}
+
+.formFlow {
+  display: grid;
+  gap: 1.15rem;
+}
+
+.rowTwo {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.passwordWrap {
+  position: relative;
+  width: 100%;
+}
+
+.passwordInput {
+  padding-inline-end: 2.75rem;
+  width: 100%;
+}
+
+.passwordToggle {
+  align-items: center;
+  background: transparent;
+  border: 0;
+  color: var(--ul-muted);
+  cursor: pointer;
+  display: inline-flex;
+  height: 42px;
+  inset-inline-end: 0;
+  justify-content: center;
+  position: absolute;
+  top: 0;
+  width: 42px;
+}
+
+.passwordToggle:hover {
+  color: var(--ul-graphite);
+}
+
+.passwordHint {
+  color: var(--ul-muted);
+  font-size: 0.78rem;
+  line-height: 1.45;
+  margin-top: 0.25rem;
+}
+
+.utilityRow {
+  align-items: center;
+  display: flex;
+  font-size: 0.875rem;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.checkboxLabel {
+  align-items: flex-start;
+  color: var(--ul-graphite);
+  cursor: pointer;
+  display: inline-flex;
+  font-size: 0.875rem;
+  gap: 0.55rem;
+  line-height: 1.45;
+}
+
+.checkboxLabel input {
+  accent-color: var(--ul-green);
+  height: 16px;
+  margin-top: 0.15rem;
+  width: 16px;
+}
+
+.inlineActionLink {
+  color: var(--ul-green);
+  font-weight: 500;
+}
+
+.inlineActionLink:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.authLinksBlock {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  margin-top: 1.5rem;
+  text-align: center;
+  font-size: 0.9rem;
+  color: var(--ul-muted);
+}
+
+/* ==========================================================================
+   Provider 5-Step Onboarding Wizard
+   ========================================================================== */
+.stepper {
+  display: grid;
+  gap: 0.5rem;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  margin-bottom: 2.25rem;
+}
+
+.stepItem {
+  border-top: 2px solid var(--ul-border);
+  padding-top: 0.55rem;
+}
+
+.stepItemActive {
+  border-top-color: var(--ul-green);
+}
+
+.stepItemDone {
+  border-top-color: var(--ul-gold);
+}
+
+.stepNum {
+  color: var(--ul-muted);
+  display: block;
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
+.stepItemActive .stepNum {
+  color: var(--ul-green);
+}
+
+.stepName {
+  color: var(--ul-graphite);
+  display: block;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  margin-top: 0.1rem;
+}
+
+.divisionGrid {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.divisionOption {
+  background: var(--ul-white);
+  border: 1px solid var(--ul-border);
+  border-radius: var(--radius-lg);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0;
+  text-align: start;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.divisionOption:hover:not(:disabled) {
+  border-color: var(--ul-border-strong);
+}
+
+.divisionOptionSelected {
+  border-color: var(--ul-green);
+  box-shadow: 0 0 0 2px rgba(6, 69, 47, 0.15);
+}
+
+.divisionOptionDisabled {
+  cursor: not-allowed;
+  opacity: 0.62;
+}
+
+.divisionThumb {
+  aspect-ratio: 16 / 10;
+  display: block;
+  flex-shrink: 0;
+  height: auto;
+  object-fit: cover;
+  width: 100%;
+}
+
+.divisionInfo {
+  padding: 0.9rem;
+}
+
+.divisionInfo h3 {
+  color: var(--ul-graphite);
+  font-size: 0.95rem;
+  font-weight: 600;
+  margin-bottom: 0.25rem;
+}
+
+.divisionInfo p {
+  color: var(--ul-muted);
+  font-size: 0.8rem;
+  line-height: 1.4;
+}
+
+.comingSoonLabel {
+  color: var(--ul-gold);
+  display: inline-block;
+  font-size: 0.75rem;
+  font-weight: 600;
+  margin-top: 0.45rem;
+}
+
+/* Searchable Multi-Select & Selectable Chips */
+.chipGroup {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.chipBtn {
+  align-items: center;
+  background-color: var(--ul-soft-grey);
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  color: var(--ul-graphite);
+  cursor: pointer;
+  display: inline-flex;
+  font-family: inherit;
+  font-size: 0.84rem;
+  font-weight: 500;
+  gap: 0.35rem;
+  min-height: 36px;
+  padding: 0.35rem 0.8rem;
+  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+
+.chipBtn:hover {
+  border-color: var(--ul-border-strong);
+}
+
+.chipBtnActive {
+  background-color: var(--ul-green);
+  color: var(--ul-white);
+}
+
+.langDropdown {
+  border: 1px solid var(--ul-border);
+  border-radius: var(--radius-md);
+  max-height: 180px;
+  overflow-y: auto;
+  margin-top: 0.4rem;
+}
+
+.langOptionRow {
+  align-items: center;
+  background: var(--ul-white);
+  border: 0;
+  border-bottom: 1px solid var(--ul-border);
+  color: var(--ul-graphite);
+  cursor: pointer;
+  display: flex;
+  font-family: inherit;
+  font-size: 0.875rem;
+  justify-content: space-between;
+  padding: 0.55rem 0.85rem;
+  text-align: start;
+  width: 100%;
+}
+
+.langOptionRow:last-child {
+  border-bottom: 0;
+}
+
+.langOptionRow:hover {
+  background-color: var(--ul-soft-grey);
+}
+
+/* Photo Preview */
+.photoUploadBox {
+  align-items: center;
+  background-color: var(--ul-soft-grey);
+  border-radius: var(--radius-lg);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.25rem;
+  padding: 1.25rem;
+}
+
+.photoPreview {
+  border-radius: 999px;
+  height: 76px;
+  object-fit: cover;
+  width: 76px;
+}
+
+.photoPlaceholder {
+  align-items: center;
+  background-color: var(--ul-white);
+  border: 1px dashed var(--ul-border-strong);
+  border-radius: 999px;
+  color: var(--ul-muted);
+  display: flex;
+  height: 76px;
+  justify-content: center;
+  width: 76px;
+}
+
+/* Review Summary */
+.reviewSection {
+  border-bottom: 1px solid var(--ul-border);
+  padding-block: 1rem;
+}
+
+.reviewHeader {
+  align-items: center;
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 0.45rem;
+}
+
+.reviewHeader h3 {
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.editLinkBtn {
+  background: transparent;
+  border: 0;
+  color: var(--ul-green);
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 0.84rem;
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.reviewMeta {
+  color: var(--ul-muted);
+  font-size: 0.875rem;
+  line-height: 1.55;
+}
+
+.wizardActions {
+  align-items: center;
+  display: flex;
+  gap: 0.85rem;
+  justify-content: space-between;
+  margin-top: 1.5rem;
+}
+
+.confirmationBox {
+  background-color: var(--ul-soft-grey);
+  border-radius: var(--radius-lg);
+  padding: 2.5rem 1.75rem;
+  text-align: center;
+}
+
+.confirmationBox h2 {
+  color: var(--ul-graphite);
+  font-size: 1.35rem;
+  font-weight: 600;
+  margin-bottom: 0.6rem;
+}
+
+.confirmationBox p {
+  color: var(--ul-muted);
+  font-size: 0.9375rem;
+  line-height: 1.55;
+  margin-inline: auto;
+  max-width: 46ch;
+}
+
+/* Minimal Auth Footer */
+.authFooter {
+  border-top: 1px solid var(--ul-border);
+  padding: 1.25rem 1.5rem;
+}
+
+.authFooterInner {
+  align-items: center;
+  color: var(--ul-muted);
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 0.8125rem;
+  gap: 1rem;
+  justify-content: space-between;
+  margin-inline: auto;
+  max-width: 960px;
+}
+
+.authFooterLinks {
+  display: flex;
+  gap: 1.25rem;
+}
+
+.authFooterLinks a:hover {
+  color: var(--ul-green);
+}
+
+@media (max-width: 640px) {
+  .main {
+    padding-block: 2.25rem 2.5rem;
+  }
+
+  .rowTwo,
+  .divisionGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .stepper {
+    gap: 0.35rem;
+  }
+
+  .stepName {
+    font-size: 0.72rem;
+  }
+}

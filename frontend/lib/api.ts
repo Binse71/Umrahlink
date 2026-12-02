@@ -1,6 +1,11 @@
 const API_BASE_FROM_ENV = process.env.NEXT_PUBLIC_API_BASE_URL;
+const API_FALLBACK_BASE = "https://umrahlink-backend-binse71umrahlink.vercel.app/api";
 
 export function resolveApiBaseUrl() {
+  if (typeof window !== "undefined" && window.location.hostname.endsWith("linkumrah.com")) {
+    return `${window.location.protocol}//${window.location.host}/backend-api`;
+  }
+
   if (API_BASE_FROM_ENV && API_BASE_FROM_ENV.length > 0) {
     return API_BASE_FROM_ENV;
   }
@@ -10,6 +15,16 @@ export function resolveApiBaseUrl() {
   }
 
   return "http://127.0.0.1:8000/api";
+}
+
+function resolveFallbackApiBaseUrl(primaryBaseUrl: string) {
+  if (typeof window !== "undefined" && window.location.hostname.endsWith("linkumrah.com")) {
+    return null;
+  }
+  if (primaryBaseUrl === API_FALLBACK_BASE) {
+    return null;
+  }
+  return API_FALLBACK_BASE;
 }
 
 export type UserRole = "CUSTOMER" | "PROVIDER" | "ADMIN";
@@ -61,6 +76,7 @@ export interface Service {
   title: string;
   description: string;
   city_scope: CityScope;
+  ziyarah_places: string[];
   languages: string[];
   price_amount: string;
   currency: string;
@@ -73,11 +89,14 @@ export interface Service {
 export interface Booking {
   id: number;
   reference: string;
+  display_reference: string;
   customer: number;
   customer_name: string;
   provider: number;
+  provider_user_id: number;
   provider_name: string;
   service: number;
+  service_type: ServiceType;
   service_title: string;
   service_currency: string;
   availability_slot: number | null;
@@ -85,12 +104,34 @@ export interface Booking {
   availability_end_at: string | null;
   requested_language: string;
   travel_date: string | null;
+  ziyarah_place: string;
   notes: string;
+  umrah_badal_reason: "SICK" | "ELDERLY" | "DECEASED" | "";
+  umrah_badal_for_name: string;
+  umrah_badal_paid_by_name: string;
+  umrah_badal_relationship:
+    | "MOTHER"
+    | "FATHER"
+    | "HUSBAND"
+    | "WIFE"
+    | "SON"
+    | "DAUGHTER"
+    | "BROTHER"
+    | "SISTER"
+    | "GRANDFATHER"
+    | "GRANDMOTHER"
+    | "UNCLE"
+    | "AUNT"
+    | "OTHER"
+    | "";
   status: string;
   escrow_status: string;
+  pricing_policy_version?: string;
   subtotal_amount: string;
   platform_fee: string;
+  processing_fee_amount?: string;
   total_amount: string;
+  provider_net_amount?: string;
   payment_reference: string;
   cancellation_reason: string;
   acceptance_deadline_at: string | null;
@@ -99,7 +140,22 @@ export interface Booking {
   provider_completion_confirmed: boolean;
   customer_completion_confirmed: boolean;
   ready_for_escrow_release: boolean;
+  umrah_badal_evidence: BookingUmrahBadalEvidence[];
+  umrah_badal_evidence_complete: boolean;
+  settlement_closed: boolean;
   completed_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface BookingUmrahBadalEvidence {
+  id: number;
+  evidence_type: "MIQAT" | "TAWAF" | "SAYII" | "CUTTING_HAIR";
+  video_upload: string;
+  video_url: string;
+  note: string;
+  uploaded_by: number;
+  uploaded_by_name: string;
   created_at: string;
   updated_at: string;
 }
@@ -350,6 +406,9 @@ export function getErrorMessage(error: unknown): string {
     if (error.status >= 500) {
       return "Server error. Please try again in a moment.";
     }
+    if (error.status === 413) {
+      return "Uploaded image is too large. Please choose a smaller photo.";
+    }
     if (data && typeof data === "object") {
       const firstEntry = Object.values(data)[0];
       if (Array.isArray(firstEntry) && typeof firstEntry[0] === "string") {
@@ -391,10 +450,12 @@ async function request<T>(
     token?: string;
     body?: unknown;
     formData?: FormData;
+    skipAuthRedirect?: boolean;
   } = {}
 ): Promise<T> {
-  const { method = "GET", token, body, formData } = options;
+  const { method = "GET", token, body, formData, skipAuthRedirect = false } = options;
   const apiBaseUrl = resolveApiBaseUrl();
+  const fallbackApiBaseUrl = resolveFallbackApiBaseUrl(apiBaseUrl);
   const headers: Record<string, string> = {
     Accept: "application/json"
   };
@@ -420,15 +481,31 @@ async function request<T>(
     init.body = JSON.stringify(body);
   }
 
+  async function fetchFrom(baseUrl: string) {
+    return fetch(`${baseUrl}${path}`, init);
+  }
+
   let response: Response;
   try {
-    response = await fetch(`${apiBaseUrl}${path}`, init);
+    response = await fetchFrom(apiBaseUrl);
   } catch (error) {
-    throw new ApiError(
-      `Cannot reach backend API at ${apiBaseUrl}. Make sure Django is running.`,
-      0,
-      { detail: error instanceof Error ? error.message : "Network request failed." }
-    );
+    if (fallbackApiBaseUrl) {
+      try {
+        response = await fetchFrom(fallbackApiBaseUrl);
+      } catch (fallbackError) {
+        throw new ApiError(
+          `Cannot reach backend API at ${apiBaseUrl}. Make sure Django is running.`,
+          0,
+          { detail: fallbackError instanceof Error ? fallbackError.message : "Network request failed." }
+        );
+      }
+    } else {
+      throw new ApiError(
+        `Cannot reach backend API at ${apiBaseUrl}. Make sure Django is running.`,
+        0,
+        { detail: error instanceof Error ? error.message : "Network request failed." }
+      );
+    }
   }
 
   const raw = await response.text();
@@ -442,6 +519,23 @@ async function request<T>(
   }
 
   if (!response.ok) {
+    if (
+      response.status === 401 &&
+      !skipAuthRedirect &&
+      typeof window !== "undefined"
+    ) {
+      const currentPath = `${window.location.pathname}${window.location.search}`;
+      const inAuthArea =
+        currentPath.startsWith("/signin") ||
+        currentPath.startsWith("/auth") ||
+        currentPath.startsWith("/password/");
+      if (!inAuthArea) {
+        window.localStorage.removeItem("umrah_link_token");
+        window.localStorage.removeItem("umrah_link_user");
+        const next = encodeURIComponent(currentPath || "/dashboard");
+        window.location.replace(`/signin?session_expired=1&next=${next}`);
+      }
+    }
     throw new ApiError(response.statusText || "Request failed", response.status, data);
   }
 
@@ -449,19 +543,33 @@ async function request<T>(
 }
 
 export function login(payload: { username_or_email: string; password: string }) {
-  return request<AuthResponse>("/auth/login/", { method: "POST", body: payload });
+  return request<AuthResponse>("/auth/login/", { method: "POST", body: payload, skipAuthRedirect: true });
 }
 
 export function loginCustomer(payload: { username_or_email: string; password: string }) {
-  return request<AuthResponse>("/auth/login/customer/", { method: "POST", body: payload });
+  return request<AuthResponse>("/auth/login/customer/", { method: "POST", body: payload, skipAuthRedirect: true });
 }
 
 export function loginProvider(payload: { username_or_email: string; password: string }) {
-  return request<AuthResponse>("/auth/login/provider/", { method: "POST", body: payload });
+  return request<AuthResponse>("/auth/login/provider/", { method: "POST", body: payload, skipAuthRedirect: true });
 }
 
 export function logout(token: string) {
-  return request<{ detail: string }>("/auth/logout/", { method: "POST", token });
+  return request<{ detail: string }>("/auth/logout/", { method: "POST", token, skipAuthRedirect: true });
+}
+
+export function requestPasswordReset(email: string) {
+  return request<{ detail: string }>("/auth/password/reset/request/", {
+    method: "POST",
+    body: { email },
+  });
+}
+
+export function confirmPasswordReset(payload: { uid: string; token: string; new_password: string }) {
+  return request<{ detail: string }>("/auth/password/reset/confirm/", {
+    method: "POST",
+    body: payload,
+  });
 }
 
 export function registerCustomer(payload: {
@@ -518,7 +626,7 @@ export function getMyProviderProfile(token: string) {
   return request<AdminProviderProfile>("/auth/provider/profile/", { token });
 }
 
-export function updateMyProviderProfile(
+export async function updateMyProviderProfile(
   token: string,
   payload: Partial<{
     professional_name: string;
@@ -534,25 +642,43 @@ export function updateMyProviderProfile(
   }>
 ) {
   const shouldUseFormData = payload.profile_photo instanceof File || payload.remove_profile_photo === true;
-  if (shouldUseFormData) {
-    const formData = new FormData();
-    Object.entries(payload).forEach(([key, value]) => {
-      if (value === undefined || value === null || value === "") {
-        return;
-      }
-      if (key === "profile_photo" && value instanceof File) {
-        formData.append("profile_photo", value);
-        return;
-      }
-      if (Array.isArray(value)) {
-        value.forEach((item) => formData.append(key, String(item)));
-        return;
-      }
-      formData.append(key, String(value));
-    });
-    return request<AdminProviderProfile>("/auth/provider/profile/", { method: "PATCH", token, formData });
+  if (!shouldUseFormData) {
+    return request<AdminProviderProfile>("/auth/provider/profile/", { method: "PATCH", token, body: payload });
   }
-  return request<AdminProviderProfile>("/auth/provider/profile/", { method: "PATCH", token, body: payload });
+
+  const jsonPayload: Partial<typeof payload> = {};
+  Object.entries(payload).forEach(([key, value]) => {
+    if (key === "profile_photo" || key === "remove_profile_photo") {
+      return;
+    }
+    if (value === undefined || value === null || value === "") {
+      return;
+    }
+    (jsonPayload as Record<string, unknown>)[key] = value;
+  });
+
+  let latestProfile: AdminProviderProfile | null = null;
+  if (Object.keys(jsonPayload).length > 0) {
+    latestProfile = await request<AdminProviderProfile>("/auth/provider/profile/", {
+      method: "PATCH",
+      token,
+      body: jsonPayload
+    });
+  }
+
+  const formData = new FormData();
+  if (payload.profile_photo instanceof File) {
+    formData.append("profile_photo", payload.profile_photo);
+  }
+  if (payload.remove_profile_photo === true) {
+    formData.append("remove_profile_photo", "true");
+  }
+
+  if (!Array.from(formData.keys()).length) {
+    return latestProfile as AdminProviderProfile;
+  }
+
+  return request<AdminProviderProfile>("/auth/provider/profile/", { method: "PATCH", token, formData });
 }
 
 export function listProviders(filters: { language?: string; city?: string; service_type?: ServiceType } = {}) {
@@ -590,7 +716,25 @@ export function createBooking(
     availability_slot?: number;
     requested_language?: string;
     travel_date?: string;
+    ziyarah_place?: string;
     notes?: string;
+    umrah_badal_reason?: "SICK" | "ELDERLY" | "DECEASED";
+    umrah_badal_for_name?: string;
+    umrah_badal_paid_by_name?: string;
+    umrah_badal_relationship?:
+      | "MOTHER"
+      | "FATHER"
+      | "HUSBAND"
+      | "WIFE"
+      | "SON"
+      | "DAUGHTER"
+      | "BROTHER"
+      | "SISTER"
+      | "GRANDFATHER"
+      | "GRANDMOTHER"
+      | "UNCLE"
+      | "AUNT"
+      | "OTHER";
   }
 ) {
   return request<Booking>("/bookings/", { method: "POST", token, body: payload });
@@ -636,6 +780,32 @@ export function confirmBookingCompletion(token: string, bookingId: number) {
   });
 }
 
+export function uploadUmrahBadalEvidence(
+  token: string,
+  bookingId: number,
+  payload: {
+    evidence_type: "MIQAT" | "TAWAF" | "SAYII" | "CUTTING_HAIR";
+    video: File;
+    note?: string;
+  }
+) {
+  const formData = new FormData();
+  formData.append("evidence_type", payload.evidence_type);
+  formData.append("video_upload", payload.video);
+  if (payload.note) {
+    formData.append("note", payload.note);
+  }
+  return request<{
+    evidence: BookingUmrahBadalEvidence;
+    evidence_complete: boolean;
+    required_types: string[];
+  }>(`/bookings/${bookingId}/upload_umrah_badal_evidence/`, {
+    method: "POST",
+    token,
+    formData,
+  });
+}
+
 export function createService(
   token: string,
   payload: {
@@ -643,6 +813,7 @@ export function createService(
     title: string;
     description: string;
     city_scope: CityScope;
+    ziyarah_places?: string[];
     languages: string[];
     price_amount: number;
     currency?: string;
@@ -670,6 +841,7 @@ export function updateService(
     title: string;
     description: string;
     city_scope: CityScope;
+    ziyarah_places: string[];
     languages: string[];
     price_amount: number;
     currency: string;

@@ -1,0 +1,399 @@
+<!DOCTYPE html><html lang="en" dir="ltr"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Umrah Link 2.0 — Complete Platform Walkthrough</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'surface': '#FFFFFF',
+        'on-surface': '#1D1D1F',
+        'surface-secondary': '#F5F5F7',
+        'on-surface-variant': '#5D5E60',
+        'primary': '#06452F',
+        'on-primary': '#FFFFFF',
+        'primary-container': '#EAF3EB',
+        'on-primary-container': '#002114',
+        'accent': '#C69A29',
+        'accent-container': '#FFEFD3',
+        'on-accent-container': '#3F2E00',
+        'accent-text': '#5B4300',
+        'outline': '#E2E2E4',
+        'outline-variant': '#F0F0F2',
+        'success': '#175039',
+        'on-success': '#FFFFFF',
+        'success-container': '#EAF3EB',
+        'on-success-container': '#002114',
+        'warning': '#785A00',
+        'on-warning': '#FFFFFF',
+        'warning-container': '#FFEFD3',
+        'on-warning-container': '#3F2E00',
+        'error': '#BA1A1A',
+        'on-error': '#FFFFFF',
+        'error-container': '#FFEDEA',
+        'on-error-container': '#410002',
+        'info': '#2F3132',
+        'on-info': '#FFFFFF',
+        'info-container': '#F0F0F2',
+        'on-info-container': '#1A1C1D',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'space-1': '4px',
+        'space-2': '8px',
+        'space-3': '12px',
+        'space-4': '16px',
+        'space-6': '24px',
+        'space-8': '32px',
+        'space-12': '48px',
+        'space-16': '64px',
+        'space-24': '96px',
+      },
+      fontFamily: {
+        'display': ['"Inter"', 'sans-serif'],
+        'headline': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"IBM Plex Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['56px', { lineHeight: '64px', letterSpacing: '-1.1px', fontWeight: '600' }],
+        'display-lg-mobile': ['32px', { lineHeight: '40px', letterSpacing: '-0.5px', fontWeight: '600' }],
+        'headline-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.7px', fontWeight: '600' }],
+        'headline-lg-mobile': ['30px', { lineHeight: '38px', letterSpacing: '-0.4px', fontWeight: '600' }],
+        'headline-md': ['28px', { lineHeight: '36px', letterSpacing: '-0.4px', fontWeight: '600' }],
+        'headline-sm': ['22px', { lineHeight: '30px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'title-md': ['18px', { lineHeight: '26px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'body-lg': ['18px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'mono-sm': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'arabic-headline': ['30px', { lineHeight: '44px', letterSpacing: '0px', fontWeight: '600' }],
+        'arabic-body': ['16px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '400' }],
+        'arabic-label': ['14px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '200ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500&amp;family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-surface-secondary text-on-surface font-body antialiased min-h-[884px] flex flex-col" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+  <!-- Owner-Only Walkthrough Header (Strictly Separate from Customer Website) -->
+  <header class="bg-surface border-b border-outline sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-space-4 sm:px-space-6 lg:px-space-8 py-space-4 flex flex-col md:flex-row md:items-center justify-between gap-space-4">
+      <div class="flex items-center gap-space-4">
+        <img src="https://lh3.googleusercontent.com/aida/ALJJyrBnmEYGzuuk61P83w52s31ZXPMaoTa6sntcqpdVliuRqAdESviDob7cErCuCy0xISTP01aWc5YW7tOx7URYLpRjD38AZD4aJyGo2P-7Vha5g3wdkwP4QSYLgoO3PPw45TvMxfs3ipu2Tdt-j-KmS_bEuP5Sf_DVnzf0m1Heu8dEtvOnfCXOkipgHGp4MXSII2j71H51PSOG0WSy-YKYmgQnHSrj6eQ-XoZJXOXDoL0iQFoYlXPFClrEDpyM" alt="Umrah Link" class="h-10 w-auto object-contain">
+        <div>
+          <span class="px-space-2 py-space-1 rounded-full bg-accent-container text-accent-text text-label-md">Owner-Only Navigation Hub — Separate from Public Website</span>
+          <h1 class="font-headline text-headline-md text-on-surface mt-space-1">Umrah Link 2.0 — Complete Platform Walkthrough</h1>
+        </div>
+      </div>
+      <div class="flex flex-wrap gap-space-2 text-body-sm">
+        <a href="../screens/h01-homepage/H01_Homepage.html" class="min-h-[44px] inline-flex items-center px-space-4 rounded-DEFAULT bg-primary text-on-primary text-label-md">Launch Public Site (EN)</a>
+        <a href="../screens/h01-homepage-ar/H01_Homepage_AR.html" class="min-h-[44px] inline-flex items-center px-space-4 rounded-DEFAULT border border-outline bg-surface text-label-md">الموقع العام (AR RTL)</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="flex-1 max-w-7xl mx-auto w-full px-space-4 sm:px-space-6 lg:px-space-8 py-space-8 space-y-space-8">
+
+    <!-- Truthful Coverage Audit Summary -->
+    <section aria-label="Verified Coverage Audit" class="rounded-md border border-outline bg-surface p-space-6 space-y-space-4">
+      <h2 class="font-title text-title-md text-on-surface">Verified Prototype Coverage Audit (Measured from Workspace)</h2>
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-space-4">
+        <div class="rounded-DEFAULT border border-outline bg-surface-secondary p-space-4">
+          <p class="text-body-sm text-on-surface-variant">Screen Families</p>
+          <p class="font-headline text-headline-md text-primary tabular-nums">98 / 98</p>
+          <p class="text-body-sm text-on-surface-variant">101 HTML screen files on canvas</p>
+        </div>
+        <div class="rounded-DEFAULT border border-outline bg-surface-secondary p-space-4">
+          <p class="text-body-sm text-on-surface-variant">Internal Prototype Links</p>
+          <p class="font-headline text-headline-md text-primary tabular-nums">449 links</p>
+          <p class="text-body-sm text-on-surface-variant">0 broken relative HTML targets</p>
+        </div>
+        <div class="rounded-DEFAULT border border-outline bg-surface-secondary p-space-4">
+          <p class="text-body-sm text-on-surface-variant">Responsive Breakpoints</p>
+          <p class="font-headline text-headline-md tabular-nums">88 / 101</p>
+          <p class="text-body-sm text-on-surface-variant">2 dedicated mobile frames (H01, AU01)</p>
+        </div>
+        <div class="rounded-DEFAULT border border-outline bg-surface-secondary p-space-4">
+          <p class="text-body-sm text-on-surface-variant">Arabic RTL &amp; Policy Gates</p>
+          <p class="font-headline text-headline-md tabular-nums">2 AR · 12/12 Gates</p>
+          <p class="text-body-sm text-on-surface-variant">H01_AR &amp; AU01_AR_Mobile; Q01–Q12 honored</p>
+        </div>
+      </div>
+      <p class="text-body-sm text-on-surface-variant">
+        Honest scope note: All 98 screen families, 12 policy gates, and core operational states are present. Dedicated Arabic RTL files exist for H01 and AU01 (the other 96 families are English LTR). Dedicated 390px mobile frames exist for H01 and AU01 (88/101 files include responsive Tailwind breakpoints). Secondary loading/empty/archived sub-states are consolidated rather than split into separate files.
+      </p>
+    </section>
+
+    <!-- 18 Organized Entry Sections -->
+    <section class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-space-6">
+
+      <!-- 1. Public Website -->
+      <article class="rounded-md border border-outline bg-surface p-space-6 space-y-space-3">
+        <h2 class="font-title text-title-md text-on-surface">1. Public Website</h2>
+        <div class="flex flex-col gap-space-2 text-body-sm">
+          <a href="../screens/h01-homepage/H01_Homepage.html" class="text-primary hover:underline">H01 — Homepage (EN Desktop)</a>
+          <a href="../screens/h01-homepage-mobile/H01_Homepage_Mobile.html" class="text-primary hover:underline">H01 — Homepage (EN Mobile 390px)</a>
+          <a href="../screens/h01-homepage-ar/H01_Homepage_AR.html" class="text-primary hover:underline">H01 — Homepage (AR RTL Desktop)</a>
+          <a href="../screens/h02-about/H02_About.html" class="text-on-surface hover:underline">H02 — About Umrah Link</a>
+          <a href="../screens/h03-help-guides/H03_Help.html" class="text-on-surface hover:underline">H03 — Help &amp; Guides</a>
+          <a href="../screens/h04-provider-recruitment/H04_BecomeProvider.html" class="text-on-surface hover:underline">H04 — Become a Provider</a>
+          <a href="../screens/h05-legal-guide/H05_LegalGuide.html" class="text-on-surface hover:underline">H05 — Terms, Privacy &amp; Guide</a>
+        </div>
+      </article>
+
+      <!-- 2. Customer Registration & Authentication -->
+      <article class="rounded-md border border-outline bg-surface p-space-6 space-y-space-3">
+        <h2 class="font-title text-title-md text-on-surface">2. Registration &amp; Authentication</h2>
+        <div class="flex flex-col gap-space-2 text-body-sm">
+          <a href="../screens/au01-sign-in/AU01_SignIn.html" class="text-primary hover:underline">AU01 — Sign In (EN Desktop)</a>
+          <a href="../screens/au01-sign-in-ar-mobile/AU01_SignIn_AR_Mobile.html" class="text-primary hover:underline">AU01 — Sign In (AR RTL Mobile)</a>
+          <a href="../screens/au02-customer-register/AU02_CustomerRegister.html" class="text-on-surface hover:underline">AU02 — Customer Registration</a>
+          <a href="../screens/au03-provider-register/AU03_ProviderRegister.html" class="text-on-surface hover:underline">AU03 — Provider Registration</a>
+          <a href="../screens/au04-forgot-password/AU04_ForgotPassword.html" class="text-on-surface hover:underline">AU04 — Forgot Password</a>
+          <a href="../screens/au05-reset-password/AU05_ResetPassword.html" class="text-on-surface hover:underline">AU05 — Reset Password</a>
+          <a href="../screens/au06-two-factor/AU06_TwoFactor.html" class="text-on-surface hover:underline">AU06 — Two-Factor Authentication</a>
+          <a href="../screens/au07-customer-preferences/AU07_CustomerPreferences.html" class="text-on-surface hover:underline">AU07 — Customer Preferences</a>
+          <a href="../screens/s08-account-settings/S08_AccountSettings.html" class="text-on-surface hover:underline">S08 — Account Settings</a>
+          <a href="../screens/x04-access-denied/X04_AccessDenied.html" class="text-on-surface hover:underline">X04 — Access Denied / Session Expired</a>
+        </div>
+      </article>
+
+      <!-- 3. Umrah Services Marketplace -->
+      <article class="rounded-md border border-outline bg-surface p-space-6 space-y-space-3">
+        <h2 class="font-title text-title-md text-on-surface">3. Umrah Services Marketplace</h2>
+        <div class="flex flex-col gap-space-2 text-body-sm">
+          <a href="../screens/u01-umrah-landing/U01_UmrahLanding.html" class="text-primary hover:underline">U01 — Umrah Services Landing</a>
+          <a href="../screens/u02-umrah-marketplace/U02_UmrahMarketplace.html" class="text-on-surface hover:underline">U02 — Umrah Marketplace &amp; Filters</a>
+          <a href="../screens/u03-umrah-detail/U03_UmrahDetail.html" class="text-on-surface hover:underline">U03 — Umrah Provider &amp; Service Detail</a>
+        </div>
+      </article>
+
+      <!-- 4. Umrah Customer Booking Journey -->
+      <article class="rounded-md border border-outline bg-surface p-space-6 space-y-space-3">
+        <h2 class="font-title text-title-md text-on-surface">4. Umrah Customer Booking Journey</h2>
+        <div class="flex flex-col gap-space-2 text-body-sm">
+          <a href="../screens/u04-umrah-booking-form/U04_UmrahBookingForm.html" class="text-primary hover:underline">U04 — Umrah Booking Form (Badal/Ziyarah)</a>
+          <a href="../screens/u05-umrah-booking-detail/U05_UmrahBookingDetail.html" class="text-on-surface hover:underline">U05 — Booking Detail &amp; 24h Acceptance</a>
+          <a href="../screens/u06-umrah-tracker/U06_UmrahTracker.html" class="text-on-surface hover:underline">U06 — Umrah Fulfillment Tracker</a>
+          <a href="../screens/u07-badal-evidence/U07_BadalEvidence.html" class="text-on-surface hover:underline">U07 — 4-Stage Badal Video Evidence</a>
+          <a href="../screens/u08-umrah-completion/U08_UmrahCompletion.html" class="text-on-surface hover:underline">U08 — Dual Completion Confirmation</a>
+          <a href="../screens/u09-umrah-cancellation/U09_UmrahCancellation.html" class="text-on-surface hover:underline">U09 — Umrah Cancellation Dialog</a>
+        </div>
+      </article>
+
+      <!-- 5. Umrah Provider Dashboard -->
+      <article class="rounded-md border border-outline bg-surface p-space-6 space-y-space-3">
+        <h2 class="font-title text-title-md text-on-surface">5. Umrah Provider Dashboard</h2>
+        <div class="flex flex-col gap-space-2 text-body-sm">
+          <a href="../screens/p01-provider-overview/P01_ProviderOverview.html" class="text-primary hover:underline">P01 — Provider Overview &amp; Switcher</a>
+          <a href="../screens/p02-division-applications/P02_DivisionApplications.html" class="text-on-surface hover:underline">P02 — Division Applications</a>
+          <a href="../screens/p03-provider-onboarding/P03_ProviderOnboarding.html" class="text-on-surface hover:underline">P03 — Provider Onboarding Wizard</a>
+          <a href="../screens/p04-application-status/P04_ApplicationStatus.html" class="text-on-surface hover:underline">P04 — Application Status</a>
+          <a href="../screens/p05-provider-profile-editor/P05_ProviderProfileEditor.html" class="text-on-surface hover:underline">P05 — Provider Profile Editor</a>
+          <a href="../screens/p06-provider-offers/P06_ProviderOffers.html" class="text-on-surface hover:underline">P06 — Service Offers</a>
+          <a href="../screens/p07-provider-bookings/P07_ProviderBookings.html" class="text-on-surface hover:underline">P07 — Incoming Bookings &amp; Actions</a>
+          <a href="../screens/p09-umrah-execution/P09_UmrahExecution.html" class="text-on-surface hover:underline">P09 — Umrah Execution &amp; Proof Upload</a>
+        </div>
+      </article>
+
+      <!-- 6. Link Learn Marketplace -->
+      <article class="rounded-md border border-outline bg-surface p-space-6 space-y-space-3">
+        <h2 class="font-title text-title-md text-on-surface">6. Link Learn Marketplace</h2>
+        <div class="flex flex-col gap-space-2 text-body-sm">
+          <a href="../screens/l01-learn-landing/L01_LearnLanding.html" class="text-primary hover:underline">L01 — Learn Landing (6 Subjects)</a>
+          <a href="../screens/l02-teacher-discovery/L02_TeacherDiscovery.html" class="text-on-surface hover:underline">L02 — Teacher Discovery (Horizontal Cards)</a>
+          <a href="../screens/l03-teacher-profile/L03_TeacherProfile.html" class="text-on-surface hover:underline">L03 — Teacher Profile &amp; Qualifications</a>
+        </div>
+      </article>
+
+      <!-- 7. Student Dashboard -->
+      <article class="rounded-md border border-outline bg-surface p-space-6 space-y-space-3">
+        <h2 class="font-title text-title-md text-on-surface">7. Student Dashboard</h2>
+        <div class="flex flex-col gap-space-2 text-body-sm">
+          <a href="../screens/c01-customer-overview/C01_CustomerOverview.html" class="text-primary hover:underline">C01 — Customer Overview</a>
+          <a href="../screens/c02-learning-overview/C02_LearningOverview.html" class="text-on-surface hover:underline">C02 — Learning Overview</a>
+          <a href="../screens/c03-my-lessons/C03_MyLessons.html" class="text-on-surface hover:underline">C03 — My Lessons &amp; Teachers</a>
+          <a href="../screens/c04-learning-goals/C04_LearningGoals.html" class="text-on-surface hover:underline">C04 — Learning Goals</a>
+          <a href="../screens/c05-homework/C05_Homework.html" class="text-on-surface hover:underline">C05 — Homework &amp; Submission</a>
+          <a href="../screens/c06-lesson-notes/C06_LessonNotes.html" class="text-on-surface hover:underline">C06 — Lesson Notes &amp; Materials</a>
+          <a href="../screens/c07-learning-progress/C07_LearningProgress.html" class="text-on-surface hover:underline">C07 — Learning Progress</a>
+          <a href="../screens/c09-unified-orders/C09_UnifiedOrders.html" class="text-on-surface hover:underline">C09 — Unified Bookings &amp; Orders</a>
+        </div>
+      </article>
+
+      <!-- 8. Teacher Dashboard -->
+      <article class="rounded-md border border-outline bg-surface p-space-6 space-y-space-3">
+        <h2 class="font-title text-title-md text-on-surface">8. Teacher Dashboard</h2>
+        <div class="flex flex-col gap-space-2 text-body-sm">
+          <a href="../screens/p08-teacher-availability/P08_TeacherAvailability.html" class="text-primary hover:underline">P08 — Teacher Availability &amp; Calendar</a>
+          <a href="../screens/p10-teacher-classroom-ops/P10_TeacherClassroomOps.html" class="text-on-surface hover:underline">P10 — Classroom &amp; Check-In Ops</a>
+          <a href="../screens/p14-teacher-students/P14_TeacherStudents.html" class="text-on-surface hover:underline">P14 — Student Goals &amp; Private Notes</a>
+          <a href="../screens/p15-teacher-homework/P15_TeacherHomework.html" class="text-on-surface hover:underline">P15 — Homework Review</a>
+          <a href="../screens/p16-teacher-materials/P16_TeacherMaterials.html" class="text-on-surface hover:underline">P16 — Materials &amp; Shared Feedback</a>
+        </div>
+      </article>
+
+      <!-- 9. Lesson Booking & Classroom -->
+      <article class="rounded-md border border-outline bg-surface p-space-6 space-y-space-3">
+        <h2 class="font-title text-title-md text-on-surface">9. Lesson Booking &amp; Classroom</h2>
+        <div class="flex flex-col gap-space-2 text-body-sm">
+          <a href="../screens/l04-lesson-request/L04_LessonRequest.html" class="text-primary hover:underline">L04 — Lesson Selection (4h Lead Time)</a>
+          <a href="../screens/l05-lesson-booking-detail/L05_LessonBookingDetail.html" class="text-on-surface hover:underline">L05 — Lesson Booking Detail</a>
+          <a href="../screens/l06-classroom/L06_Classroom.html" class="text-on-surface hover:underline">L06 — Classroom (No Recording)</a>
+          <a href="../screens/l07-lesson-completion/L07_LessonCompletion.html" class="text-on-surface hover:underline">L07 — Completion &amp; Problem Report</a>
+          <a href="../screens/x02-external-meet-handoff/X02_ExternalMeetHandoff.html" class="text-on-surface hover:underline">X02 — Simulated Google Meet Handoff</a>
+        </div>
+      </article>
+
+      <!-- 10. Packages & Refunds -->
+      <article class="rounded-md border border-outline bg-surface p-space-6 space-y-space-3">
+        <h2 class="font-title text-title-md text-on-surface">10. Packages &amp; Refunds</h2>
+        <div class="flex flex-col gap-space-2 text-body-sm">
+          <a href="../screens/l08-lesson-cancel-reschedule/L08_LessonCancelReschedule.html" class="text-primary hover:underline">L08 — Cancel &amp; Reschedule (24h/12h)</a>
+          <a href="../screens/l09-lesson-package-detail/L09_LessonPackageDetail.html" class="text-on-surface hover:underline">L09 — Non-Expiring Package Detail</a>
+          <a href="../screens/l10-owned-package-ledger/L10_OwnedPackageLedger.html" class="text-on-surface hover:underline">L10 — Owned Package Credit Ledger</a>
+          <a href="../screens/f04-refund-preview/F04_RefundPreview.html" class="text-on-surface hover:underline">F04 — Refund Preview ($135 / $75 / $81)</a>
+        </div>
+      </article>
+
+      <!-- 11. Family Learning Demonstration -->
+      <article class="rounded-md border border-outline bg-surface p-space-6 space-y-space-3">
+        <h2 class="font-title text-title-md text-on-surface">11. Family Learning Demonstration</h2>
+        <div class="flex flex-col gap-space-2 text-body-sm">
+          <a href="../screens/c08-family-management/C08_FamilyManagement.html" class="text-primary hover:underline">C08 — Synthetic Family Demo (Child Disabled)</a>
+          <a href="../screens/s05-safeguarding-report/S05_SafeguardingReport.html" class="text-on-surface hover:underline">S05 — Urgent Safeguarding Report</a>
+        </div>
+      </article>
+
+      <!-- 12. Link Requests Marketplace -->
+      <article class="rounded-md border border-outline bg-surface p-space-6 space-y-space-3">
+        <h2 class="font-title text-title-md text-on-surface">12. Link Requests Marketplace</h2>
+        <div class="flex flex-col gap-space-2 text-body-sm">
+          <a href="../screens/r01-requests-landing/R01_RequestsLanding.html" class="text-primary hover:underline">R01 — Link Requests Landing (4 Categories)</a>
+          <a href="../screens/r02-requests-discovery/R02_RequestsDiscovery.html" class="text-on-surface hover:underline">R02 — Services &amp; Provider Discovery</a>
+          <a href="../screens/r03-professional-profile/R03_ProfessionalProfile.html" class="text-on-surface hover:underline">R03 — Professional Profile (Image Portfolio)</a>
+          <a href="../screens/r04-service-packages/R04_ServicePackages.html" class="text-on-surface hover:underline">R04 — Unlimited Fixed-Price Packages</a>
+          <a href="../screens/r05-quotation-offer/R05_QuotationOffer.html" class="text-on-surface hover:underline">R05 — Structured Quotation (No Prepay Chat)</a>
+          <a href="../screens/r06-order-review/R06_OrderReview.html" class="text-on-surface hover:underline">R06 — Order Review &amp; Submission</a>
+        </div>
+      </article>
+
+      <!-- 13. Professional Provider Dashboard -->
+      <article class="rounded-md border border-outline bg-surface p-space-6 space-y-space-3">
+        <h2 class="font-title text-title-md text-on-surface">13. Professional Provider Dashboard</h2>
+        <div class="flex flex-col gap-space-2 text-body-sm">
+          <a href="../screens/p17-provider-quote-inbox/P17_ProviderQuoteInbox.html" class="text-primary hover:underline">P17 — Provider Quote Inbox</a>
+          <a href="../screens/p18-provider-projects/P18_ProviderProjects.html" class="text-on-surface hover:underline">P18 — Active Project Delivery</a>
+        </div>
+      </article>
+
+      <!-- 14. Project Workspace & Delivery -->
+      <article class="rounded-md border border-outline bg-surface p-space-6 space-y-space-3">
+        <h2 class="font-title text-title-md text-on-surface">14. Project Workspace &amp; Delivery</h2>
+        <div class="flex flex-col gap-space-2 text-body-sm">
+          <a href="../screens/r07-order-detail/R07_OrderDetail.html" class="text-primary hover:underline">R07 — Order Acceptance &amp; Status</a>
+          <a href="../screens/r08-project-workspace/R08_ProjectWorkspace.html" class="text-on-surface hover:underline">R08 — Project Workspace (Progress Milestones)</a>
+          <a href="../screens/r09-delivery-revisions/R09_DeliveryRevisions.html" class="text-on-surface hover:underline">R09 — Delivery &amp; Revision Loop</a>
+          <a href="../screens/r10-project-meeting/R10_ProjectMeeting.html" class="text-on-surface hover:underline">R10 — Project Meeting</a>
+          <a href="../screens/r11-explicit-approval/R11_ExplicitApproval.html" class="text-on-surface hover:underline">R11 — Explicit Project Approval</a>
+          <a href="../screens/r12-stalled-intervention/R12_StalledIntervention.html" class="text-on-surface hover:underline">R12 — 7-Day Stalled Approval Intervention</a>
+          <a href="../screens/x03-protected-file/X03_ProtectedFile.html" class="text-on-surface hover:underline">X03 — Protected File Preview</a>
+        </div>
+      </article>
+
+      <!-- 15. Messaging & Notifications -->
+      <article class="rounded-md border border-outline bg-surface p-space-6 space-y-space-3">
+        <h2 class="font-title text-title-md text-on-surface">15. Messaging &amp; Notifications</h2>
+        <div class="flex flex-col gap-space-2 text-body-sm">
+          <a href="../screens/s01-messages-inbox/S01_MessagesInbox.html" class="text-primary hover:underline">S01 — Messages Inbox (Paid Bookings)</a>
+          <a href="../screens/s02-conversation/S02_Conversation.html" class="text-on-surface hover:underline">S02 — Conversation Workspace</a>
+          <a href="../screens/s07-notifications/S07_Notifications.html" class="text-on-surface hover:underline">S07 — Notifications &amp; Alerts</a>
+        </div>
+      </article>
+
+      <!-- 16. Payments & Withdrawals -->
+      <article class="rounded-md border border-outline bg-surface p-space-6 space-y-space-3">
+        <h2 class="font-title text-title-md text-on-surface">16. Payments &amp; Withdrawals</h2>
+        <div class="flex flex-col gap-space-2 text-body-sm">
+          <a href="../screens/f01-checkout/F01_Checkout.html" class="text-primary hover:underline">F01 — Checkout &amp; Breakdown</a>
+          <a href="../screens/x01-stripe-checkout-handoff/X01_StripeCheckoutHandoff.html" class="text-on-surface hover:underline">X01 — Simulated Stripe Checkout</a>
+          <a href="../screens/f02-stripe-return/F02_StripeReturn.html" class="text-on-surface hover:underline">F02 — Payment Return &amp; Confirmed</a>
+          <a href="../screens/f03-payment-failed/F03_PaymentFailed.html" class="text-on-surface hover:underline">F03 — Payment Failed &amp; Retry</a>
+          <a href="../screens/f05-payment-history/F05_PaymentHistory.html" class="text-on-surface hover:underline">F05 — Payment &amp; Receipt History</a>
+          <a href="../screens/p11-earnings-overview/P11_EarningsOverview.html" class="text-on-surface hover:underline">P11 — Provider Earnings (8% Commission)</a>
+          <a href="../screens/p12-withdrawal-request/P12_WithdrawalRequest.html" class="text-on-surface hover:underline">P12 — Withdrawal Request ($25 Min)</a>
+          <a href="../screens/p13-payout-settings/P13_PayoutSettings.html" class="text-on-surface hover:underline">P13 — Payout Account Settings</a>
+        </div>
+      </article>
+
+      <!-- 17. Support & Disputes -->
+      <article class="rounded-md border border-outline bg-surface p-space-6 space-y-space-3">
+        <h2 class="font-title text-title-md text-on-surface">17. Support &amp; Disputes</h2>
+        <div class="flex flex-col gap-space-2 text-body-sm">
+          <a href="../screens/s03-support-ticket/S03_SupportTicket.html" class="text-primary hover:underline">S03 — Support &amp; Help Ticket</a>
+          <a href="../screens/s04-dispute/S04_Dispute.html" class="text-on-surface hover:underline">S04 — Dispute &amp; Intervention Filing</a>
+          <a href="../screens/s06-reviews/S06_Reviews.html" class="text-on-surface hover:underline">S06 — Completed-Order Reviews</a>
+        </div>
+      </article>
+
+      <!-- 18. Private Administration Portal -->
+      <article class="rounded-md border border-outline bg-surface p-space-6 space-y-space-3">
+        <h2 class="font-title text-title-md text-on-surface">18. Private Administration Portal</h2>
+        <p class="text-body-sm text-on-surface-variant">Isolated domain: <span class="font-mono text-mono-sm">admin.linkumrah.com</span></p>
+        <div class="flex flex-col gap-space-2 text-body-sm">
+          <a href="../screens/a01-admin-sign-in/A01_AdminSignIn.html" class="text-primary hover:underline">A01 — Staff Portal Sign-In (2FA)</a>
+          <a href="../screens/a02-admin-dashboard/A02_AdminDashboard.html" class="text-on-surface hover:underline">A02 — Staff Operations Dashboard</a>
+          <a href="../screens/a03-verification-review/A03_VerificationReview.html" class="text-on-surface hover:underline">A03 — Verification Review Queue</a>
+          <a href="../screens/a04-users-providers/A04_UsersProviders.html" class="text-on-surface hover:underline">A04 — Users &amp; Providers</a>
+          <a href="../screens/a05-withdrawal-approvals/A05_WithdrawalApprovals.html" class="text-on-surface hover:underline">A05 — Withdrawal Approvals (Approved vs Paid)</a>
+          <a href="../screens/a06-disputes-interventions/A06_DisputesInterventions.html" class="text-on-surface hover:underline">A06 — Disputes &amp; Interventions</a>
+          <a href="../screens/a07-finance-ledger/A07_FinanceLedger.html" class="text-on-surface hover:underline">A07 — Finance &amp; 8% Commission Ledger</a>
+          <a href="../screens/a08-audit-logs/A08_AuditLogs.html" class="text-on-surface hover:underline">A08 — Immutable Audit Logs</a>
+          <a href="../screens/a09-admin-roles/A09_AdminRoles.html" class="text-on-surface hover:underline">A09 — Staff Roles &amp; RBAC</a>
+          <a href="../screens/a10-safeguarding-queue/A10_SafeguardingQueue.html" class="text-error hover:underline">A10 — Restricted Safeguarding Queue</a>
+          <a href="../screens/a11-platform-settings/A11_PlatformSettings.html" class="text-on-surface hover:underline">A11 — Platform Settings &amp; Policy Gates</a>
+        </div>
+      </article>
+
+    </section>
+  </main>
+
+
+</body></html>

@@ -33,15 +33,23 @@ def notify_user(*, user, title: str, body: str = "", event_type: str = Notificat
             status=NotificationDelivery.Status.PENDING,
         )
         try:
-            send_mail(
+            sent_count = send_mail(
                 subject=title,
                 message=body,
                 from_email=getattr(settings, "DEFAULT_FROM_EMAIL", "no-reply@umrahlink.com"),
                 recipient_list=[user.email],
-                fail_silently=True,
+                fail_silently=False,
             )
-            delivery.status = NotificationDelivery.Status.SENT
-            delivery.response_payload = {"provider": "django-send-mail", "simulated": False}
+            if sent_count > 0:
+                delivery.status = NotificationDelivery.Status.SENT
+                delivery.response_payload = {"provider": "django-send-mail", "simulated": False}
+            else:
+                delivery.status = NotificationDelivery.Status.FAILED
+                delivery.response_payload = {
+                    "provider": "django-send-mail",
+                    "simulated": False,
+                    "error": "Email backend accepted request but reported zero delivered messages.",
+                }
         except Exception as exc:  # pragma: no cover
             delivery.status = NotificationDelivery.Status.FAILED
             delivery.response_payload = {"error": str(exc)}
@@ -81,5 +89,10 @@ def notify_booking_participants(*, booking: Booking, title: str, body: str, acto
             body=body,
             event_type=event_type,
             actor=actor,
-            metadata=metadata or {"booking_id": booking.id, "booking_reference": str(booking.reference)},
+            metadata=metadata
+            or {
+                "booking_id": booking.id,
+                "booking_reference": str(booking.reference),
+                "booking_display_reference": booking.public_reference,
+            },
         )

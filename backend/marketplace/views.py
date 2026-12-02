@@ -1,9 +1,13 @@
-from django.db.models import Q
+from django.db.models import Count, Q
+from django.http import HttpResponse, HttpResponseRedirect
 from rest_framework import mixins, permissions, status, viewsets
+from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 
 from accounts.models import ProviderProfile, User
+from accounts.serializers import resolve_file_url
+from accounts.photo_store import get_provider_photo
 from bookings.models import Booking
 
 from .models import ProviderAvailability, Review, Service
@@ -34,7 +38,32 @@ class ProviderDirectoryViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin,
         if service_type:
             queryset = queryset.filter(services__service_type=service_type.upper(), services__is_active=True)
 
-        return queryset.distinct().order_by("-rating_average", "-total_reviews")
+        return (
+            queryset.distinct()
+            .annotate(services_count=Count("services", filter=Q(services__is_active=True), distinct=True))
+            .order_by("-rating_average", "-total_reviews")
+        )
+
+    @action(detail=True, methods=["get"], permission_classes=[permissions.AllowAny], url_path="photo")
+    def photo(self, request, pk=None):
+        profile = ProviderProfile.objects.filter(pk=pk).first()
+        if profile is None:
+            return Response({"detail": "Not found."}, status=status.HTTP_404_NOT_FOUND)
+        stored_photo = get_provider_photo(provider_profile_id=profile.id)
+        if stored_photo:
+            content, content_type = stored_photo
+            response = HttpResponse(
+                content,
+                content_type=content_type,
+            )
+            response["Cache-Control"] = "no-store, max-age=0, must-revalidate"
+            response["Pragma"] = "no-cache"
+            return response
+
+        file_url = resolve_file_url(None, profile.profile_photo)
+        if file_url:
+            return HttpResponseRedirect(file_url)
+        return Response({"detail": "Photo not found."}, status=status.HTTP_404_NOT_FOUND)
 
 
 class ServiceViewSet(viewsets.ModelViewSet):

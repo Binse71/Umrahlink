@@ -1,0 +1,200 @@
+<!DOCTYPE html><html lang="en" dir="ltr"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Staff Verification Review — Umrah Link Admin</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'surface': '#FFFFFF',
+        'on-surface': '#1D1D1F',
+        'surface-secondary': '#F5F5F7',
+        'on-surface-variant': '#5D5E60',
+        'primary': '#06452F',
+        'on-primary': '#FFFFFF',
+        'primary-container': '#EAF3EB',
+        'on-primary-container': '#002114',
+        'accent': '#C69A29',
+        'accent-container': '#FFEFD3',
+        'on-accent-container': '#3F2E00',
+        'accent-text': '#5B4300',
+        'outline': '#E2E2E4',
+        'outline-variant': '#F0F0F2',
+        'success': '#175039',
+        'on-success': '#FFFFFF',
+        'success-container': '#EAF3EB',
+        'on-success-container': '#002114',
+        'warning': '#785A00',
+        'on-warning': '#FFFFFF',
+        'warning-container': '#FFEFD3',
+        'on-warning-container': '#3F2E00',
+        'error': '#BA1A1A',
+        'on-error': '#FFFFFF',
+        'error-container': '#FFEDEA',
+        'on-error-container': '#410002',
+        'info': '#2F3132',
+        'on-info': '#FFFFFF',
+        'info-container': '#F0F0F2',
+        'on-info-container': '#1A1C1D',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'space-1': '4px',
+        'space-2': '8px',
+        'space-3': '12px',
+        'space-4': '16px',
+        'space-6': '24px',
+        'space-8': '32px',
+        'space-12': '48px',
+        'space-16': '64px',
+        'space-24': '96px',
+      },
+      fontFamily: {
+        'display': ['"Inter"', 'sans-serif'],
+        'headline': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"IBM Plex Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['56px', { lineHeight: '64px', letterSpacing: '-1.1px', fontWeight: '600' }],
+        'display-lg-mobile': ['32px', { lineHeight: '40px', letterSpacing: '-0.5px', fontWeight: '600' }],
+        'headline-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.7px', fontWeight: '600' }],
+        'headline-lg-mobile': ['30px', { lineHeight: '38px', letterSpacing: '-0.4px', fontWeight: '600' }],
+        'headline-md': ['28px', { lineHeight: '36px', letterSpacing: '-0.4px', fontWeight: '600' }],
+        'headline-sm': ['22px', { lineHeight: '30px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'title-md': ['18px', { lineHeight: '26px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'body-lg': ['18px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'mono-sm': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'arabic-headline': ['30px', { lineHeight: '44px', letterSpacing: '0px', fontWeight: '600' }],
+        'arabic-body': ['16px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '400' }],
+        'arabic-label': ['14px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '200ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500&amp;family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-surface-secondary text-on-surface font-body antialiased min-h-[1024px] flex flex-col" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+  <!-- Private Staff Portal Header -->
+  <header class="bg-on-surface text-surface px-space-4 sm:px-space-6 h-16 flex items-center justify-between">
+    <div class="flex items-center gap-space-3">
+      <span class="px-space-2 py-space-1 rounded-sm bg-primary text-on-primary text-body-sm font-medium">Private Staff Portal</span>
+      <span class="text-label-md">Verification Queue</span>
+    </div>
+    <div class="flex items-center gap-space-4 text-body-sm">
+      <a href="../a02-admin-dashboard/A02_AdminDashboard.html" class="hover:underline">All Queues</a>
+      <a href="../a08-audit-logs/A08_AuditLogs.html" class="hover:underline">Audit Log</a>
+    </div>
+  </header>
+
+  <main class="flex-1 max-w-7xl mx-auto w-full px-space-4 sm:px-space-6 py-space-8 grid grid-cols-1 lg:grid-cols-12 gap-space-6">
+    <!-- Left Queue -->
+    <section class="lg:col-span-5 space-y-space-4">
+      <div class="flex items-center justify-between">
+        <h1 class="font-headline text-headline-sm text-on-surface">Pending Applications</h1>
+        <select class="min-h-[40px] rounded-DEFAULT border border-outline bg-surface px-space-3 text-body-sm">
+          <option>All Divisions</option>
+          <option>Umrah Services</option>
+          <option>Link Learn</option>
+          <option>Link Requests</option>
+        </select>
+      </div>
+      <div class="space-y-space-3">
+        <article class="rounded-md border-2 border-primary bg-surface p-space-4 space-y-space-2">
+          <div class="flex items-center justify-between">
+            <span class="font-title text-title-md text-on-surface">Demo teacher — Ustadh Yusuf</span>
+            <span class="font-mono text-mono-sm text-on-surface-variant">APP-2026-0192</span>
+          </div>
+          <div class="text-body-sm text-on-surface-variant">Link Learn · Submitted 2 Dec 2026</div>
+          <span class="inline-flex items-center gap-space-1 px-space-2 py-space-1 rounded-full bg-warning-container text-on-warning-container text-body-sm">Under review</span>
+        </article>
+        <article class="rounded-md border border-outline bg-surface p-space-4 space-y-space-2">
+          <div class="flex items-center justify-between">
+            <span class="font-title text-title-md text-on-surface">Demo professional — Studio Noor</span>
+            <span class="font-mono text-mono-sm text-on-surface-variant">APP-2026-0195</span>
+          </div>
+          <div class="text-body-sm text-on-surface-variant">Link Requests (Business) · Submitted 2 Dec 2026</div>
+          <span class="inline-flex items-center gap-space-1 px-space-2 py-space-1 rounded-full bg-info-container text-on-info-container text-body-sm">Pending</span>
+        </article>
+      </div>
+    </section>
+
+    <!-- Right Detail & Decision Panel -->
+    <section class="lg:col-span-7 rounded-md border border-outline bg-surface p-space-6 space-y-space-6">
+      <div class="flex flex-wrap items-start justify-between gap-space-4 border-b border-outline pb-space-4">
+        <div>
+          <h2 class="font-headline text-headline-sm text-on-surface">Demo teacher — Ustadh Yusuf</h2>
+          <p class="text-body-sm text-on-surface-variant">Division: Link Learn · 2FA: Enabled · Child-teaching: Separate review required</p>
+        </div>
+        <a href="../x03-protected-file/X03_ProtectedFile.html" class="min-h-[40px] inline-flex items-center gap-space-1 px-space-3 rounded-DEFAULT border border-outline text-label-md text-on-surface">
+          <span class="material-symbols-outlined text-lg" aria-hidden="true">description</span> Inspect private ID
+        </a>
+      </div>
+
+      <div class="space-y-space-3">
+        <h3 class="font-title text-title-md text-on-surface">Qualifications &amp; Screening</h3>
+        <p class="text-body-sm text-on-surface-variant">Tajweed Ijazah uploaded. General teacher approval does not grant child-teaching eligibility.</p>
+      </div>
+
+      <div class="space-y-space-3 pt-space-4 border-t border-outline">
+        <label class="flex flex-col gap-space-1">
+          <span class="text-label-md text-on-surface">Mandatory decision reason (recorded in audit log) <span class="text-error">*</span></span>
+          <textarea id="staff-reason" rows="2" placeholder="Enter verification decision rationale..." class="rounded-DEFAULT border border-outline px-space-3 py-space-2 text-body-md"></textarea>
+        </label>
+        <div class="flex flex-wrap gap-space-3">
+          <button type="button" id="approve-btn" class="min-h-[44px] px-space-5 rounded-DEFAULT bg-primary text-on-primary text-label-md">Approve division</button>
+          <button type="button" class="min-h-[44px] px-space-4 rounded-DEFAULT border border-outline text-label-md text-on-surface">Request more info</button>
+          <button type="button" class="min-h-[44px] px-space-4 rounded-DEFAULT bg-error text-on-error text-label-md">Reject</button>
+        </div>
+        <div id="decision-feedback" class="hidden rounded-DEFAULT bg-success-container text-on-success-container p-space-3 text-body-sm">
+          Decision recorded in audit history (simulated).
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    document.getElementById('approve-btn').addEventListener('click', () => {
+      document.getElementById('decision-feedback').classList.remove('hidden');
+    });
+  </script>
+
+
+</body></html>

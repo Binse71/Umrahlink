@@ -1,0 +1,503 @@
+.page {
+  background-color: var(--ul-white);
+  color: var(--ul-graphite);
+  min-height: 100vh;
+}
+
+/* ==========================================================================
+   Section A: Editorial Introduction
+   ========================================================================== */
+.introSection {
+  padding-block: 3.25rem 2rem;
+}
+
+.introTitle {
+  color: var(--ul-graphite);
+  font-family: var(--font-heading);
+  font-size: clamp(2rem, 3.6vw, 2.75rem);
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  line-height: 1.08;
+  margin-bottom: 0.65rem;
+}
+
+.introSub {
+  color: var(--ul-muted);
+  font-size: 1.0625rem;
+  line-height: 1.5;
+  max-width: 52ch;
+}
+
+/* ==========================================================================
+   Section B: Three Editorial Service Categories
+   ========================================================================== */
+.categoriesSection {
+  padding-bottom: 2.5rem;
+}
+
+.categoriesGrid {
+  display: grid;
+  gap: 1.75rem;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.categoryCard {
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  text-align: start;
+}
+
+.categoryMedia {
+  aspect-ratio: 16 / 10;
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  position: relative;
+  width: 100%;
+}
+
+.categoryImg {
+  height: 100%;
+  object-fit: cover;
+  transition: transform 320ms ease;
+  width: 100%;
+}
+
+.categoryCard:hover .categoryImg {
+  transform: scale(1.03);
+}
+
+.categoryBody {
+  align-items: flex-start;
+  display: flex;
+  gap: 0.75rem;
+  justify-content: space-between;
+  padding-top: 0.9rem;
+}
+
+.categoryTitle {
+  color: var(--ul-graphite);
+  font-size: 1.0625rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  margin-bottom: 0.2rem;
+}
+
+.categoryCardActive .categoryTitle {
+  color: var(--ul-green);
+}
+
+.categoryCardActive .categoryMedia {
+  outline: 2px solid var(--ul-green);
+  outline-offset: 2px;
+}
+
+.categoryDesc {
+  color: var(--ul-muted);
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+
+.categoryArrow {
+  color: var(--ul-muted);
+  flex-shrink: 0;
+  margin-top: 0.2rem;
+  transition: color 150ms ease, transform 150ms ease;
+}
+
+.categoryCard:hover .categoryArrow,
+.categoryCardActive .categoryArrow {
+  color: var(--ul-green);
+  transform: translateX(3px);
+}
+
+:global(html[dir="rtl"]) .categoryCard:hover .categoryArrow,
+:global(html[dir="rtl"]) .categoryCardActive .categoryArrow {
+  transform: translateX(-3px);
+}
+
+/* ==========================================================================
+   Section C: Compact Airbnb-Inspired Search Bar & Filter Drawer
+   ========================================================================== */
+.searchSection {
+  padding-bottom: 2.5rem;
+}
+
+.searchBarWrap {
+  position: relative;
+}
+
+.searchBar {
+  align-items: center;
+  background-color: var(--ul-white);
+  border: 1px solid var(--ul-border);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 4px 16px rgba(29, 29, 31, 0.04);
+  display: grid;
+  gap: 0;
+  grid-template-columns: 1.5fr 1fr 1fr auto;
+  padding: 0.45rem;
+}
+
+.searchSegment {
+  display: flex;
+  flex-direction: column;
+  padding: 0.35rem 0.9rem;
+  position: relative;
+}
+
+.searchSegment + .searchSegment {
+  border-inline-start: 1px solid var(--ul-border);
+}
+
+.searchLabel {
+  color: var(--ul-graphite);
+  font-size: 0.72rem;
+  font-weight: 600;
+  margin-bottom: 0.15rem;
+}
+
+.searchInput,
+.searchSelect {
+  appearance: none;
+  background: transparent;
+  border: 0;
+  color: var(--ul-graphite);
+  font-family: inherit;
+  font-size: 0.9rem;
+  outline: none;
+  padding: 0.2rem 0;
+  width: 100%;
+}
+
+.searchInput::placeholder {
+  color: var(--ul-muted);
+}
+
+.searchActions {
+  align-items: center;
+  display: flex;
+  gap: 0.5rem;
+  padding-inline: 0.4rem;
+}
+
+.filterToggleBtn {
+  align-items: center;
+  background-color: var(--ul-soft-grey);
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  color: var(--ul-graphite);
+  cursor: pointer;
+  display: inline-flex;
+  font-family: inherit;
+  font-size: 0.875rem;
+  font-weight: 500;
+  gap: 0.4rem;
+  min-height: 42px;
+  padding: 0 0.95rem;
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+
+.filterToggleBtn:hover {
+  border-color: var(--ul-border-strong);
+}
+
+.filterCountDot {
+  background-color: var(--ul-green);
+  border-radius: 999px;
+  color: var(--ul-white);
+  font-size: 0.72rem;
+  font-weight: 600;
+  min-width: 18px;
+  padding: 0.05rem 0.35rem;
+  text-align: center;
+}
+
+/* Filter Popover */
+.filterPopover {
+  background-color: var(--ul-white);
+  border: 1px solid var(--ul-border);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 16px 40px rgba(29, 29, 31, 0.1);
+  margin-top: 0.75rem;
+  padding: 1.5rem;
+}
+
+.filterPopoverGrid {
+  display: grid;
+  gap: 1.25rem;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.filterPopoverFooter {
+  align-items: center;
+  border-top: 1px solid var(--ul-border);
+  display: flex;
+  justify-content: space-between;
+  margin-top: 1.25rem;
+  padding-top: 1rem;
+}
+
+/* ==========================================================================
+   Section D: Responsive Listings Grid
+   ========================================================================== */
+.resultsSection {
+  padding-bottom: 5rem;
+}
+
+.resultsHeader {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  justify-content: space-between;
+  margin-bottom: 1.5rem;
+}
+
+.resultsCount {
+  color: var(--ul-muted);
+  font-size: 0.9rem;
+  font-weight: 500;
+}
+
+.clearInlineBtn {
+  background: transparent;
+  border: 0;
+  color: var(--ul-green);
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 0.875rem;
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.listingsGrid {
+  display: grid;
+  gap: 2.25rem 1.75rem;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.listingCard {
+  display: flex;
+  flex-direction: column;
+}
+
+.listingMedia {
+  aspect-ratio: 16 / 10;
+  background-color: var(--ul-soft-grey);
+  border-radius: var(--radius-lg);
+  display: block;
+  margin-bottom: 0.9rem;
+  overflow: hidden;
+  width: 100%;
+}
+
+.listingImg {
+  height: 100%;
+  object-fit: cover;
+  transition: transform 280ms ease;
+  width: 100%;
+}
+
+.listingCard:hover .listingImg {
+  transform: scale(1.025);
+}
+
+.listingTopRow {
+  align-items: center;
+  display: flex;
+  font-size: 0.8125rem;
+  justify-content: space-between;
+  margin-bottom: 0.3rem;
+}
+
+.listingCategory {
+  color: var(--ul-green);
+  font-weight: 600;
+}
+
+.listingRating {
+  align-items: center;
+  color: var(--ul-graphite);
+  display: inline-flex;
+  font-weight: 500;
+  gap: 0.25rem;
+}
+
+.listingTitle {
+  color: var(--ul-graphite);
+  font-size: 1.0625rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.3;
+  margin-bottom: 0.45rem;
+}
+
+.listingTitle a:hover {
+  color: var(--ul-green);
+}
+
+.listingProviderRow {
+  align-items: center;
+  display: flex;
+  gap: 0.55rem;
+  margin-bottom: 0.5rem;
+}
+
+.providerAvatar {
+  align-items: center;
+  background-color: var(--ul-soft-grey);
+  border-radius: 999px;
+  color: var(--ul-green);
+  display: inline-flex;
+  flex-shrink: 0;
+  font-size: 0.72rem;
+  font-weight: 600;
+  height: 26px;
+  justify-content: center;
+  overflow: hidden;
+  width: 26px;
+}
+
+.providerAvatarImg {
+  height: 100%;
+  object-fit: cover;
+  width: 100%;
+}
+
+.providerName {
+  color: var(--ul-graphite);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.verifiedIcon {
+  color: var(--ul-green);
+  flex-shrink: 0;
+}
+
+.listingMeta {
+  color: var(--ul-muted);
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  margin-bottom: 0.85rem;
+}
+
+.listingBottom {
+  align-items: center;
+  display: flex;
+  justify-content: space-between;
+  margin-top: auto;
+}
+
+.listingPrice {
+  color: var(--ul-graphite);
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.listingPriceUnit {
+  color: var(--ul-muted);
+  font-size: 0.8125rem;
+  font-weight: 400;
+  margin-inline-start: 0.2rem;
+}
+
+.listingLinks {
+  align-items: center;
+  display: flex;
+  gap: 0.65rem;
+}
+
+.detailLink {
+  color: var(--ul-graphite);
+  font-size: 0.875rem;
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.detailLink:hover {
+  color: var(--ul-green);
+}
+
+/* Neutral Compact States */
+.stateCard {
+  background-color: var(--ul-soft-grey);
+  border-radius: var(--radius-lg);
+  padding: 2.75rem 1.5rem;
+  text-align: center;
+}
+
+.stateCard h2 {
+  color: var(--ul-graphite);
+  font-size: 1.125rem;
+  font-weight: 600;
+  margin-bottom: 0.4rem;
+}
+
+.stateCard p {
+  color: var(--ul-muted);
+  font-size: 0.9375rem;
+  margin-inline: auto;
+  max-width: 48ch;
+}
+
+.stateAction {
+  margin-top: 1.25rem;
+}
+
+/* ==========================================================================
+   Responsive Breakpoints
+   ========================================================================== */
+@media (max-width: 1024px) {
+  .searchBar {
+    grid-template-columns: 1fr 1fr;
+    gap: 0.5rem;
+    padding: 0.75rem;
+  }
+
+  .searchSegment + .searchSegment {
+    border-inline-start: 0;
+  }
+
+  .searchActions {
+    grid-column: 1 / -1;
+    justify-content: flex-end;
+    padding-top: 0.25rem;
+  }
+
+  .listingsGrid,
+  .categoriesGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .filterPopoverGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .introSection {
+    padding-block: 2.25rem 1.5rem;
+  }
+
+  .categoriesGrid,
+  .listingsGrid,
+  .searchBar,
+  .filterPopoverGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .searchActions {
+    justify-content: stretch;
+  }
+
+  .searchActions > * {
+    flex: 1;
+  }
+}

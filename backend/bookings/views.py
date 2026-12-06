@@ -17,6 +17,14 @@ from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from accounts.models import User
+from core.models import SecurityAuditEvent
+from core.storage import (
+    DEFAULT_SIGNED_URL_TTL_SECONDS,
+    delete_storage_file_safely,
+    generate_r2_presigned_get,
+    validate_proof_video_upload,
+)
+from disputes.models import Dispute
 from notifications.services import notify_booking_participants
 from payouts.services import sync_payout_ledger_for_booking
 
@@ -812,13 +820,27 @@ class BookingViewSet(viewsets.ModelViewSet):
         serializer.is_valid(raise_exception=True)
 
         evidence_type = serializer.validated_data["evidence_type"]
+        video_file = serializer.validated_data["video_upload"]
+        try:
+            validate_proof_video_upload(video_file)
+        except Exception as exc:
+            raise ValidationError({"video_upload": str(exc)})
+
+        existing_evidence = BookingUmrahBadalEvidence.objects.filter(
+            booking=booking,
+            evidence_type=evidence_type,
+        ).first()
+        if existing_evidence and existing_evidence.video_upload:
+            delete_storage_file_safely(existing_evidence.video_upload)
+
         evidence, _ = BookingUmrahBadalEvidence.objects.update_or_create(
             booking=booking,
             evidence_type=evidence_type,
             defaults={
                 "uploaded_by": request.user,
-                "video_upload": serializer.validated_data["video_upload"],
+                "video_upload": video_file,
                 "note": serializer.validated_data.get("note", ""),
+                "video_deleted_at": None,
             },
         )
 
@@ -838,6 +860,90 @@ class BookingViewSet(viewsets.ModelViewSet):
                 "required_types": [choice[0] for choice in BookingUmrahBadalEvidence.EvidenceType.choices],
             },
             status=status.HTTP_201_CREATED,
+        )
+
+    @action(detail=True, methods=["get"], url_path="umrah_badal_evidence_download_url")
+    def umrah_badal_evidence_download_url(self, request, pk=None):
+        booking = self.get_object()
+        self._check_participant(booking)
+
+        evidence_id = request.query_params.get("evidence_id")
+        if not evidence_id:
+            raise ValidationError({"evidence_id": "evidence_id is required."})
+        evidence = BookingUmrahBadalEvidence.objects.filter(booking=booking, id=evidence_id).first()
+        if not evidence:
+            raise ValidationError({"evidence_id": "Evidence record not found for this booking."})
+        if evidence.video_deleted_at or not evidence.video_upload:
+            raise ValidationError("This proof video has already been deleted after customer download confirmation.")
+
+        if request.user.id == booking.customer_id and not evidence.customer_downloaded_at:
+            evidence.customer_downloaded_at = timezone.now()
+            evidence.save(update_fields=["customer_downloaded_at", "updated_at"])
+
+        if getattr(settings, "USE_R2_STORAGE", False):
+            url = generate_r2_presigned_get(
+                bucket_name=settings.R2_PROOF_BUCKET,
+                key=evidence.video_upload.name,
+                expires_in=DEFAULT_SIGNED_URL_TTL_SECONDS,
+                download_filename=f"umrah-{booking.reference}-{evidence.evidence_type.lower()}.mp4",
+            )
+        else:
+            url = request.build_absolute_uri(evidence.video_upload.url)
+        return Response({"download_url": url, "expires_in_seconds": DEFAULT_SIGNED_URL_TTL_SECONDS})
+
+    @action(detail=True, methods=["post"], url_path="confirm_umrah_badal_download")
+    def confirm_umrah_badal_download(self, request, pk=None):
+        booking = self.get_object()
+        self._check_participant(booking)
+
+        if request.user.id != booking.customer_id:
+            raise PermissionDenied("Only the booking customer can confirm proof-video downloads.")
+        if not booking.is_umrah_badal_booking():
+            raise ValidationError("This endpoint is only for Umrah Badal bookings.")
+        if not booking.has_required_umrah_badal_evidence():
+            raise ValidationError("All 4 Umrah Badal proof videos must be uploaded before confirming downloads.")
+
+        now = timezone.now()
+        evidence_items = list(booking.umrah_badal_evidence_items.all())
+        for item in evidence_items:
+            if not item.customer_download_confirmed:
+                item.customer_download_confirmed = True
+                item.customer_download_confirmed_at = now
+                if not item.customer_downloaded_at:
+                    item.customer_downloaded_at = now
+                item.save(update_fields=["customer_download_confirmed", "customer_download_confirmed_at", "customer_downloaded_at", "updated_at"])
+
+        has_open_dispute = Dispute.objects.filter(
+            booking=booking,
+            status__in=[Dispute.Status.OPEN, Dispute.Status.UNDER_REVIEW],
+        ).exists()
+
+        deleted_count = 0
+        if booking.status == Booking.Status.COMPLETED and not has_open_dispute:
+            for item in evidence_items:
+                if item.video_deleted_at is None:
+                    delete_storage_file_safely(item.video_upload)
+                    item.video_upload = ""
+                    item.video_deleted_at = now
+                    item.save(update_fields=["video_upload", "video_deleted_at", "updated_at"])
+                    deleted_count += 1
+            if deleted_count > 0:
+                SecurityAuditEvent.objects.create(
+                    actor=request.user,
+                    action="PROOF_VIDEOS_DELETED",
+                    target_type="booking",
+                    target_id=str(booking.id),
+                    metadata={"booking_reference": booking.reference, "deleted_count": deleted_count},
+                )
+
+        return Response(
+            {
+                "booking_id": booking.id,
+                "customer_download_confirmed": True,
+                "has_open_dispute": has_open_dispute,
+                "videos_deleted_count": deleted_count,
+                "videos_preserved_for_dispute": has_open_dispute,
+            }
         )
 
     @action(detail=True, methods=["post"])

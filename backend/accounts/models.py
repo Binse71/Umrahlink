@@ -1,6 +1,8 @@
 from django.contrib.auth.models import AbstractUser
 from django.db import models
 
+from umrah_link.storage import get_media_storage
+
 
 class User(AbstractUser):
     class Role(models.TextChoices):
@@ -79,7 +81,12 @@ class ProviderProfile(models.Model):
     city = models.CharField(max_length=80, blank=True)
     base_locations = models.JSONField(default=list, blank=True)
     supported_languages = models.JSONField(default=list, blank=True)
-    profile_photo = models.FileField(upload_to="providers/profile/%Y/%m/%d", blank=True, null=True)
+    profile_photo = models.FileField(
+        upload_to="providers/profile/%Y/%m/%d",
+        storage=get_media_storage,
+        blank=True,
+        null=True,
+    )
     years_experience = models.PositiveIntegerField(default=0)
     credentials_summary = models.TextField(blank=True)
     applied_services = models.JSONField(default=list, blank=True)

@@ -1,5 +1,6 @@
 import re
 
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
 from django.contrib.auth.tokens import default_token_generator
@@ -8,6 +9,8 @@ from django.utils.encoding import force_str
 from django.utils.http import urlsafe_base64_decode
 from django.urls import reverse
 from rest_framework import serializers
+
+from core.storage import validate_and_optimize_image
 
 from .models import CustomerProfile, ProviderProfile
 from .photo_store import delete_provider_photo, get_provider_photo, upsert_provider_photo
@@ -290,7 +293,8 @@ class ProviderProfileSerializer(serializers.ModelSerializer):
         }
 
     def validate_profile_photo(self, value):
-        return validate_image_upload(value)
+        validated = validate_image_upload(value)
+        return validate_and_optimize_image(validated)
 
     def validate_bio(self, value):
         return validate_provider_bio(value)
@@ -354,7 +358,7 @@ class ProviderProfileSerializer(serializers.ModelSerializer):
                 delete_provider_photo(provider_profile_id=profile.id)
             except Exception:  # pragma: no cover
                 pass
-        elif new_profile_photo:
+        elif new_profile_photo and not getattr(settings, "USE_R2_STORAGE", False):
             blob, content_type = read_uploaded_photo_blob(new_profile_photo)
             if blob:
                 try:
@@ -456,7 +460,8 @@ class ProviderRegisterSerializer(BaseRegisterSerializer):
     credentials_summary = serializers.CharField(required=False, allow_blank=True)
 
     def validate_profile_photo(self, value):
-        return validate_image_upload(value)
+        validated = validate_image_upload(value)
+        return validate_and_optimize_image(validated)
 
     def validate_bio(self, value):
         return validate_provider_bio(value)

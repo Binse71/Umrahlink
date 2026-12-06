@@ -9,6 +9,7 @@ from django.utils import timezone
 
 from accounts.models import ProviderProfile, User
 from marketplace.models import Service
+from umrah_link.storage import get_proof_storage
 
 PLATFORM_FEE_RATE = Decimal("0.08")
 LEGACY_PLATFORM_FEE_RATE = Decimal("0.04")
@@ -259,8 +260,17 @@ class BookingUmrahBadalEvidence(models.Model):
     booking = models.ForeignKey(Booking, on_delete=models.CASCADE, related_name="umrah_badal_evidence_items")
     uploaded_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="umrah_badal_evidence")
     evidence_type = models.CharField(max_length=20, choices=EvidenceType.choices)
-    video_upload = models.FileField(upload_to="bookings/umrah_badal_evidence/%Y/%m/%d")
+    video_upload = models.FileField(
+        upload_to="bookings/umrah_badal_evidence/%Y/%m/%d",
+        storage=get_proof_storage,
+        blank=True,
+        null=True,
+    )
     note = models.CharField(max_length=255, blank=True)
+    customer_downloaded_at = models.DateTimeField(null=True, blank=True)
+    customer_download_confirmed = models.BooleanField(default=False)
+    customer_download_confirmed_at = models.DateTimeField(null=True, blank=True)
+    video_deleted_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

@@ -1,5 +1,6 @@
 from decimal import Decimal
 
+from django.conf import settings
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import IntegrityError, transaction
 from django.http import FileResponse
@@ -42,6 +43,8 @@ from .serializers import (
     WithdrawalRequestSerializer,
 )
 from .storage import (
+    DEFAULT_SIGNED_URL_TTL_SECONDS,
+    generate_r2_presigned_get,
     safe_download_filename,
     sign_document_download_token,
     validate_private_upload,
@@ -196,14 +199,22 @@ class PrivateDocumentViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, v
         doc = PrivateDocument.objects.filter(id=pk).first()
         if not doc or not doc.can_user_access(request.user):
             raise PermissionDenied("You are not authorized to access this document.")
-        token = sign_document_download_token(document_id=str(doc.id), user_id=request.user.id)
         DocumentAccessLog.objects.create(
             document=doc,
             actor=request.user,
             action=DocumentAccessLog.Action.DOWNLOAD_URL,
             ip_address=_client_ip(request),
         )
-        return Response({"download_url": f"/api/v2/documents/{doc.id}/download/?token={token}", "expires_in_seconds": 300})
+        if getattr(settings, "USE_R2_STORAGE", False) and doc.file and doc.file.name:
+            signed_url = generate_r2_presigned_get(
+                bucket_name=settings.R2_PRIVATE_BUCKET,
+                key=doc.file.name,
+                expires_in=DEFAULT_SIGNED_URL_TTL_SECONDS,
+                download_filename=doc.original_filename,
+            )
+            return Response({"download_url": signed_url, "expires_in_seconds": DEFAULT_SIGNED_URL_TTL_SECONDS})
+        token = sign_document_download_token(document_id=str(doc.id), user_id=request.user.id)
+        return Response({"download_url": f"/api/v2/documents/{doc.id}/download/?token={token}", "expires_in_seconds": DEFAULT_SIGNED_URL_TTL_SECONDS})
 
     @action(detail=True, methods=["get"], url_path="download")
     def download(self, request, pk=None):

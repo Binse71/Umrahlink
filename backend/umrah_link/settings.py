@@ -56,8 +56,28 @@ CLOUDINARY_URL = os.getenv("CLOUDINARY_URL", "").strip()
 CLOUDINARY_CLOUD_NAME = os.getenv("CLOUDINARY_CLOUD_NAME", "").strip()
 CLOUDINARY_API_KEY = os.getenv("CLOUDINARY_API_KEY", "").strip()
 CLOUDINARY_API_SECRET = os.getenv("CLOUDINARY_API_SECRET", "").strip()
-USE_CLOUDINARY_MEDIA = bool(CLOUDINARY_URL) or all(
-    [CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, CLOUDINARY_API_SECRET]
+
+R2_ACCESS_KEY_ID = os.getenv("R2_ACCESS_KEY_ID", "").strip()
+R2_SECRET_ACCESS_KEY = os.getenv("R2_SECRET_ACCESS_KEY", "").strip()
+R2_ENDPOINT_URL = os.getenv("R2_ENDPOINT_URL", "").strip()
+R2_MEDIA_BUCKET = os.getenv("R2_MEDIA_BUCKET", "").strip()
+R2_PRIVATE_BUCKET = os.getenv("R2_PRIVATE_BUCKET", "").strip()
+R2_PROOF_BUCKET = os.getenv("R2_PROOF_BUCKET", "").strip()
+R2_REGION = os.getenv("R2_REGION", "auto").strip() or "auto"
+
+USE_R2_STORAGE = all(
+    [
+        R2_ACCESS_KEY_ID,
+        R2_SECRET_ACCESS_KEY,
+        R2_ENDPOINT_URL,
+        R2_MEDIA_BUCKET,
+        R2_PRIVATE_BUCKET,
+        R2_PROOF_BUCKET,
+    ]
+)
+
+USE_CLOUDINARY_MEDIA = (not USE_R2_STORAGE) and (
+    bool(CLOUDINARY_URL) or all([CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, CLOUDINARY_API_SECRET])
 )
 
 SECRET_KEY = os.getenv("DJANGO_SECRET_KEY", "change-me-in-production")
@@ -173,7 +193,19 @@ USE_TZ = True
 STATIC_URL = "static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
 MEDIA_URL = "/media/"
-if USE_CLOUDINARY_MEDIA:
+if USE_R2_STORAGE:
+    DEFAULT_FILE_STORAGE = "umrah_link.storage.R2MediaStorage"
+    STORAGES = {
+        "default": {"BACKEND": "umrah_link.storage.R2MediaStorage"},
+        "staticfiles": {
+            "BACKEND": (
+                "django.contrib.staticfiles.storage.StaticFilesStorage"
+                if DEBUG
+                else "whitenoise.storage.CompressedStaticFilesStorage"
+            )
+        },
+    }
+elif USE_CLOUDINARY_MEDIA:
     CLOUDINARY_STORAGE = {"SECURE": True}
     if CLOUDINARY_CLOUD_NAME and CLOUDINARY_API_KEY and CLOUDINARY_API_SECRET:
         CLOUDINARY_STORAGE.update(

@@ -15,11 +15,13 @@ import {
   Review,
   cancelBooking,
   confirmBookingCompletion,
+  confirmUmrahBadalDownload,
   createReview,
   createThread,
   getBooking,
   getErrorMessage,
   getMe,
+  getUmrahBadalEvidenceDownloadUrl,
   initializeStripePayment,
   listThreads,
   listBookingPaymentEvents,
@@ -440,6 +442,64 @@ export default function BookingDetailsPage() {
       if (clearParams) {
         router.replace(`/bookings/${booking.id}`);
       }
+    } catch (err) {
+      setError(getErrorMessage(err));
+    } finally {
+      setActionLoading(null);
+    }
+  }
+
+  async function handleDownloadUmrahBadalEvidence(evidenceId: number) {
+    if (!booking) return;
+    setActionLoading(`download-${evidenceId}`);
+    setError(null);
+    try {
+      const token = getAuthToken();
+      if (!token) throw new Error(t("Please sign in first.", "يرجى تسجيل الدخول أولاً."));
+      const res = await getUmrahBadalEvidenceDownloadUrl(token, booking.id, evidenceId);
+      if (res.download_url) {
+        window.open(res.download_url, "_blank", "noopener,noreferrer");
+      }
+      await loadBookingData();
+    } catch (err) {
+      setError(getErrorMessage(err));
+    } finally {
+      setActionLoading(null);
+    }
+  }
+
+  async function handleConfirmUmrahBadalDownload() {
+    if (!booking) return;
+    setActionLoading("confirm-proof-download");
+    setError(null);
+    setMessage(null);
+    try {
+      const token = getAuthToken();
+      if (!token) throw new Error(t("Please sign in first.", "يرجى تسجيل الدخول أولاً."));
+      const res = await confirmUmrahBadalDownload(token, booking.id);
+      if (res.videos_deleted_count > 0) {
+        setMessage(
+          t(
+            "Download confirmed. Temporary proof videos have been permanently deleted from storage while your booking records remain preserved.",
+            "تم تأكيد التنزيل. تم حذف مقاطع الإثبات المؤقتة من التخزين نهائياً مع الاحتفاظ بسجلات الحجز."
+          )
+        );
+      } else if (res.videos_preserved_for_dispute) {
+        setMessage(
+          t(
+            "Download confirmed. Proof videos are preserved while an open dispute exists.",
+            "تم تأكيد التنزيل. تم الاحتفاظ بمقاطع الإثبات لوجود نزاع مفتوح."
+          )
+        );
+      } else {
+        setMessage(
+          t(
+            "Download confirmed. Proof videos will be removed once service completion is confirmed.",
+            "تم تأكيد التنزيل. سيتم حذف مقاطع الإثبات بعد تأكيد إتمام الخدمة."
+          )
+        );
+      }
+      await loadBookingData();
     } catch (err) {
       setError(getErrorMessage(err));
     } finally {
@@ -984,11 +1044,27 @@ export default function BookingDetailsPage() {
                             <p className="page-sub mini">
                               {t("Uploaded", "تم الرفع")}: {new Date(existing.updated_at).toLocaleString()}
                             </p>
-                            <p className="page-sub mini">
-                              <a href={existing.video_url} target="_blank" rel="noopener noreferrer" download>
-                                {t("Download video proof", "تنزيل فيديو الإثبات")}
-                              </a>
-                            </p>
+                            {existing.video_deleted_at ? (
+                              <p className="page-sub mini">
+                                {t(
+                                  "Downloaded & confirmed — temporary video removed from storage.",
+                                  "تم التنزيل والتأكيد — تم حذف الفيديو المؤقت من التخزين."
+                                )}
+                              </p>
+                            ) : (
+                              <p className="page-sub mini">
+                                <button
+                                  type="button"
+                                  className="btn btn-outline"
+                                  onClick={() => void handleDownloadUmrahBadalEvidence(existing.id)}
+                                  disabled={actionLoading === `download-${existing.id}`}
+                                >
+                                  {actionLoading === `download-${existing.id}`
+                                    ? t("Preparing link...", "جارٍ تجهيز الرابط...")
+                                    : t("Download video proof", "تنزيل فيديو الإثبات")}
+                                </button>
+                              </p>
+                            )}
                           </>
                         ) : (
                           <p className="page-sub mini">{t("Not uploaded yet.", "لم يتم الرفع بعد.")}</p>
@@ -1040,6 +1116,29 @@ export default function BookingDetailsPage() {
                     );
                   })}
                 </div>
+                {isBookingCustomer && booking.umrah_badal_evidence_complete ? (
+                  <div style={{ marginTop: 16 }}>
+                    {booking.umrah_badal_evidence.every((item) => item.customer_download_confirmed) ? (
+                      <p className="page-sub mini">
+                        {t(
+                          "You have confirmed downloading all 4 Umrah Badal proof videos.",
+                          "لقد أكدت تنزيل مقاطع إثبات عمرة البدل الأربعة."
+                        )}
+                      </p>
+                    ) : (
+                      <button
+                        type="button"
+                        className="btn btn-primary"
+                        onClick={() => void handleConfirmUmrahBadalDownload()}
+                        disabled={actionLoading === "confirm-proof-download"}
+                      >
+                        {actionLoading === "confirm-proof-download"
+                          ? t("Confirming...", "جارٍ التأكيد...")
+                          : t("Confirm all 4 proof videos downloaded", "تأكيد تنزيل جميع مقاطع الإثبات الأربعة")}
+                      </button>
+                    )}
+                  </div>
+                ) : null}
               </section>
             ) : null}
 

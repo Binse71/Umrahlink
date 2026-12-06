@@ -6,6 +6,7 @@ from django.core.exceptions import ValidationError
 from django.db import models
 
 from core.models import PrivateDocument, ProviderMembership
+from umrah_link.storage import get_media_storage
 
 
 class LearningCategory(models.Model):
@@ -60,7 +61,12 @@ class TeacherProfile(models.Model):
     gender = models.CharField(max_length=12, choices=Gender.choices, blank=True)
     years_experience = models.PositiveSmallIntegerField(default=0)
     subjects = models.ManyToManyField(LearningCategory, related_name="teachers", blank=True)
-    profile_photo = models.FileField(upload_to="learn/teachers/%Y/%m/%d", blank=True, null=True)
+    profile_photo = models.FileField(
+        upload_to="learn/teachers/%Y/%m/%d",
+        storage=get_media_storage,
+        blank=True,
+        null=True,
+    )
     photo_url = models.CharField(max_length=255, blank=True)
     cancellation_policy = models.TextField(
         blank=True,

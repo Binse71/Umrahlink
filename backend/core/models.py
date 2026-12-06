@@ -7,6 +7,7 @@ from django.core.exceptions import ValidationError
 from django.db import models
 
 from accounts.models import User
+from umrah_link.storage import get_private_storage
 
 
 class Division(models.TextChoices):
@@ -87,7 +88,7 @@ class PrivateDocument(models.Model):
     )
     division = models.CharField(max_length=20, choices=Division.choices, default=Division.UMRAH)
     category = models.CharField(max_length=32, choices=Category.choices)
-    file = models.FileField(upload_to=private_document_upload_path)
+    file = models.FileField(upload_to=private_document_upload_path, storage=get_private_storage)
     original_filename = models.CharField(max_length=255)
     content_type = models.CharField(max_length=120, blank=True)
     size_bytes = models.PositiveIntegerField(default=0)

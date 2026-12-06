@@ -3,6 +3,7 @@ from django.db import models
 from django.utils import timezone
 
 from bookings.models import Booking
+from umrah_link.storage import get_private_storage
 
 
 class Dispute(models.Model):
@@ -70,7 +71,12 @@ class DisputeEvidence(models.Model):
     dispute = models.ForeignKey(Dispute, on_delete=models.CASCADE, related_name="evidence_items")
     uploaded_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="dispute_evidence")
     file_url = models.URLField(max_length=500, blank=True)
-    file_upload = models.FileField(upload_to="disputes/evidence/%Y/%m/%d", blank=True, null=True)
+    file_upload = models.FileField(
+        upload_to="disputes/evidence/%Y/%m/%d",
+        storage=get_private_storage,
+        blank=True,
+        null=True,
+    )
     note = models.CharField(max_length=255, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 

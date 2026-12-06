@@ -37,10 +37,10 @@ class BookingUmrahBadalEvidenceSerializer(serializers.ModelSerializer):
     uploaded_by_name = serializers.CharField(source="uploaded_by.get_full_name", read_only=True)
 
     def get_video_url(self, obj):
-        if not obj.video_upload:
+        if getattr(obj, "video_deleted_at", None) or not obj.video_upload:
             return ""
         request = self.context.get("request")
-        if request:
+        if request and not str(obj.video_upload.url).startswith(("http://", "https://")):
             return request.build_absolute_uri(obj.video_upload.url)
         return obj.video_upload.url
 
@@ -54,10 +54,24 @@ class BookingUmrahBadalEvidenceSerializer(serializers.ModelSerializer):
             "note",
             "uploaded_by",
             "uploaded_by_name",
+            "customer_downloaded_at",
+            "customer_download_confirmed",
+            "customer_download_confirmed_at",
+            "video_deleted_at",
             "created_at",
             "updated_at",
         )
-        read_only_fields = ("id", "uploaded_by", "uploaded_by_name", "created_at", "updated_at")
+        read_only_fields = (
+            "id",
+            "uploaded_by",
+            "uploaded_by_name",
+            "customer_downloaded_at",
+            "customer_download_confirmed",
+            "customer_download_confirmed_at",
+            "video_deleted_at",
+            "created_at",
+            "updated_at",
+        )
 
 
 class BookingUmrahBadalEvidenceUploadSerializer(serializers.Serializer):

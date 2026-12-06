@@ -167,6 +167,10 @@ export interface BookingUmrahBadalEvidence {
   note: string;
   uploaded_by: number;
   uploaded_by_name: string;
+  customer_downloaded_at?: string | null;
+  customer_download_confirmed?: boolean;
+  customer_download_confirmed_at?: string | null;
+  video_deleted_at?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -1037,6 +1041,26 @@ export function uploadUmrahBadalEvidence(
     method: "POST",
     token,
     formData,
+  });
+}
+
+export function getUmrahBadalEvidenceDownloadUrl(token: string, bookingId: number, evidenceId: number) {
+  return request<{ download_url: string; expires_in_seconds: number }>(
+    `/bookings/${bookingId}/umrah_badal_evidence_download_url/?evidence_id=${evidenceId}`,
+    { token }
+  );
+}
+
+export function confirmUmrahBadalDownload(token: string, bookingId: number) {
+  return request<{
+    booking_id: number;
+    customer_download_confirmed: boolean;
+    has_open_dispute: boolean;
+    videos_deleted_count: number;
+    videos_preserved_for_dispute: boolean;
+  }>(`/bookings/${bookingId}/confirm_umrah_badal_download/`, {
+    method: "POST",
+    token,
   });
 }
 

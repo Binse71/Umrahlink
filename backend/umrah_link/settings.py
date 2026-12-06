@@ -110,6 +110,7 @@ if USE_CLOUDINARY_MEDIA:
 MIDDLEWARE = [
     "corsheaders.middleware.CorsMiddleware",
     "django.middleware.security.SecurityMiddleware",
+    "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
@@ -185,9 +186,19 @@ if USE_CLOUDINARY_MEDIA:
     DEFAULT_FILE_STORAGE = "cloudinary_storage.storage.MediaCloudinaryStorage"
     STORAGES = {
         "default": {"BACKEND": "cloudinary_storage.storage.MediaCloudinaryStorage"},
-        "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
+        "staticfiles": {"BACKEND": "whitenoise.storage.CompressedStaticFilesStorage"},
     }
 else:
+    STORAGES = {
+        "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+        "staticfiles": {
+            "BACKEND": (
+                "django.contrib.staticfiles.storage.StaticFilesStorage"
+                if DEBUG
+                else "whitenoise.storage.CompressedStaticFilesStorage"
+            )
+        },
+    }
     default_media_root = BASE_DIR / "media"
     if os.getenv("VERCEL"):
         MEDIA_ROOT = Path(os.getenv("DJANGO_MEDIA_ROOT", "/tmp/media"))
@@ -298,11 +309,17 @@ STRIPE_CONNECT_WEBHOOK_SECRET = os.getenv("STRIPE_CONNECT_WEBHOOK_SECRET", "").s
 FREE_MARKETPLACE_DIRECT_PAYMENTS = os.getenv("FREE_MARKETPLACE_DIRECT_PAYMENTS", "true").strip().lower() in ("1", "true", "yes")
 CONTRIBUTIONS_LIVE_ENABLED = os.getenv("CONTRIBUTIONS_LIVE_ENABLED", "false").strip().lower() in ("1", "true", "yes")
 
-# Session & CSRF Cookie Hardening
+# Session, Proxy & CSRF Cookie Hardening
+SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+USE_X_FORWARDED_HOST = True
 SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SAMESITE = "Lax"
 CSRF_COOKIE_SAMESITE = "Lax"
 CSRF_COOKIE_HTTPONLY = False
+if not DEBUG:
+    SESSION_COOKIE_SECURE = env_bool("DJANGO_SESSION_COOKIE_SECURE", True)
+    CSRF_COOKIE_SECURE = env_bool("DJANGO_CSRF_COOKIE_SECURE", True)
+    SECURE_SSL_REDIRECT = env_bool("DJANGO_SECURE_SSL_REDIRECT", False)
 FRONTEND_BASE_URL = os.getenv("FRONTEND_BASE_URL", "http://localhost:3000").strip()
 
 # Link Learn Phase 5.3+ Policies & Feature Flags

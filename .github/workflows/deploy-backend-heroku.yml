@@ -1,0 +1,43 @@
+name: Deploy Backend to Heroku (Inactive)
+
+# Inactive by design for Phase 13.2:
+# Only manual workflow_dispatch is configured so pushes to development/release
+# branches never trigger unintended production deployments.
+# Once authorized for production launch, an `on.push.branches: [main]` trigger
+# (with `paths: ['backend/**']`) can be enabled by the owner.
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_deploy:
+        description: "Type DEPLOY to confirm backend-only Heroku deployment"
+        required: true
+        default: ""
+
+concurrency:
+  group: heroku-backend-production
+  cancel-in-progress: false
+
+jobs:
+  deploy-backend:
+    if: github.event_name == 'workflow_dispatch' && github.event.inputs.confirm_deploy == 'DEPLOY' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout full history for subtree split
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Extract backend subtree
+        run: |
+          git subtree split --prefix=backend -b heroku-backend-deploy
+
+      - name: Push backend subtree to Heroku
+        env:
+          HEROKU_API_KEY: ${{ secrets.HEROKU_API_KEY }}
+          HEROKU_APP_NAME: ${{ secrets.HEROKU_APP_NAME }}
+        run: |
+          if [ -z "$HEROKU_API_KEY" ] || [ -z "$HEROKU_APP_NAME" ]; then
+            echo "Missing HEROKU_API_KEY or HEROKU_APP_NAME secret." >&2
+            exit 1
+          fi
+          git push "https://heroku:${HEROKU_API_KEY}@git.heroku.com/${HEROKU_APP_NAME}.git" heroku-backend-deploy:main

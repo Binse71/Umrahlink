@@ -194,7 +194,6 @@ STATIC_URL = "static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
 MEDIA_URL = "/media/"
 if USE_R2_STORAGE:
-    DEFAULT_FILE_STORAGE = "umrah_link.storage.R2MediaStorage"
     STORAGES = {
         "default": {"BACKEND": "umrah_link.storage.R2MediaStorage"},
         "staticfiles": {
@@ -215,7 +214,6 @@ elif USE_CLOUDINARY_MEDIA:
                 "API_SECRET": CLOUDINARY_API_SECRET,
             }
         )
-    DEFAULT_FILE_STORAGE = "cloudinary_storage.storage.MediaCloudinaryStorage"
     STORAGES = {
         "default": {"BACKEND": "cloudinary_storage.storage.MediaCloudinaryStorage"},
         "staticfiles": {"BACKEND": "whitenoise.storage.CompressedStaticFilesStorage"},

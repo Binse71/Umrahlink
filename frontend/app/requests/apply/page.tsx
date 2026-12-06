@@ -440,7 +440,14 @@ function RequestsApplyInner() {
                           {t(
                             "I confirm my details are accurate and agree to the free-marketplace Link Requests terms (0% platform commission, direct customer-to-provider payment arrangements).",
                             "أقر بصحة بياناتي وأوافق على شروط مقدمي الخدمة في لينك للطلبات (عمولة منصة 0% وترتيب الدفع مباشرة مع العميل)."
-                          )}
+                          )}{" "}
+                          <Link href="/terms" style={{ color: "#06452f", fontWeight: 600 }}>
+                            {t("Terms of Service", "شروط الخدمة")}
+                          </Link>
+                          {" · "}
+                          <Link href="/privacy" style={{ color: "#06452f", fontWeight: 600 }}>
+                            {t("Privacy Policy", "سياسة الخصوصية")}
+                          </Link>
                         </span>
                       </label>
 

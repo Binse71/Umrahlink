@@ -439,8 +439,12 @@ function NewBookingPageContent() {
                   />
                   <span>
                     {t("I agree to the", "أوافق على")}{" "}
-                    <Link href="/#legal" className="inline-link">
+                    <Link href="/terms" className="inline-link">
                       {t("Terms of Service", "شروط الخدمة")}
+                    </Link>{" "}
+                    {t("and", "و")}{" "}
+                    <Link href="/privacy" className="inline-link">
+                      {t("Privacy Policy", "سياسة الخصوصية")}
                     </Link>
                     .
                   </span>

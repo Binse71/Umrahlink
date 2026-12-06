@@ -630,7 +630,7 @@ function AccountSettingsInner() {
             </div>
 
             {/* 9. Privacy and account data */}
-            <Link href="/guide#privacy" className={ws.wsChecklistRow}>
+            <Link href="/privacy" className={ws.wsChecklistRow}>
               <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
                 <Shield size={18} style={{ color: "#4b5563" }} />
                 <div>

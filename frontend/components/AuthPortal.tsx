@@ -476,11 +476,11 @@ export default function AuthPortal({ context }: { context: AuthContext }) {
                   />
                   <span>
                     {t("I agree to the ", "أوافق على ")}
-                    <Link href="/guide#terms" style={{ color: "#06452f", fontWeight: 500 }}>
+                    <Link href="/terms" style={{ color: "#06452f", fontWeight: 500 }}>
                       {t("Terms of Service", "شروط الخدمة")}
                     </Link>
                     {t(" and ", " و")}
-                    <Link href="/guide#privacy" style={{ color: "#06452f", fontWeight: 500 }}>
+                    <Link href="/privacy" style={{ color: "#06452f", fontWeight: 500 }}>
                       {t("Privacy Policy", "سياسة الخصوصية")}
                     </Link>
                   </span>

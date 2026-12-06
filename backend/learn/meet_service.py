@@ -191,6 +191,21 @@ def connect_google_oauth_code(*, teacher: TeacherProfile, code: str, state: str 
 
 def disconnect_google_auth(teacher: TeacherProfile) -> TeacherGoogleAuth:
     auth, _ = TeacherGoogleAuth.objects.get_or_create(teacher=teacher)
+    if auth.encrypted_refresh_token:
+        try:
+            raw_token = decrypt_google_token(auth.encrypted_refresh_token)
+            if raw_token:
+                data = urllib.parse.urlencode({"token": raw_token}).encode("utf-8")
+                req = urllib.request.Request(
+                    "https://oauth2.googleapis.com/revoke",
+                    data=data,
+                    headers={"Content-Type": "application/x-www-form-urlencoded"},
+                    method="POST",
+                )
+                with urllib.request.urlopen(req, timeout=8):
+                    pass
+        except Exception:
+            pass
     auth.encrypted_refresh_token = ""
     auth.is_connected = False
     auth.revoked_at = dj_timezone.now()

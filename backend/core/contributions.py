@@ -4,6 +4,7 @@ import uuid
 from decimal import Decimal, InvalidOperation
 
 from django.conf import settings
+from django.core.mail import send_mail
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.permissions import AllowAny
@@ -160,6 +161,14 @@ class ContributionWebhookView(APIView):
             return Response({"received": True, "ignored": True, "reason": "Contribution record not found."})
 
         if event_type == "checkout.session.completed" and str(obj.get("payment_status") or "").lower() == "paid":
+            paid_currency = str(obj.get("currency") or "").lower()
+            paid_amount_total = obj.get("amount_total")
+            expected_cents = int((contrib.amount_usd * Decimal("100")).quantize(Decimal("1")))
+            if paid_currency and paid_currency != "usd":
+                return Response({"received": True, "ignored": True, "reason": "Currency mismatch."})
+            if paid_amount_total is not None and int(paid_amount_total) != expected_cents:
+                return Response({"received": True, "ignored": True, "reason": "Amount mismatch."})
+
             if contrib.status != PlatformContribution.Status.CONFIRMED:
                 contrib.status = PlatformContribution.Status.CONFIRMED
                 contrib.stripe_payment_intent_id = str(obj.get("payment_intent") or "")
@@ -172,6 +181,23 @@ class ContributionWebhookView(APIView):
                     target_id=str(contrib.id),
                     metadata={"amount_usd": str(contrib.amount_usd), "type": contrib.contribution_type},
                 )
+                recipient_email = (contrib.user.email if contrib.user else "") or contrib.contributor_email
+                if recipient_email:
+                    try:
+                        send_mail(
+                            subject="Thank you for supporting Umrah Link",
+                            message=(
+                                f"Thank you for your voluntary contribution of ${contrib.amount_usd:.2f} USD "
+                                "to Umrah Link.\n\n"
+                                "Please note: Umrah Link is a commercial marketplace platform, not a registered "
+                                "charity, and this voluntary contribution is not tax-deductible."
+                            ),
+                            from_email=getattr(settings, "DEFAULT_FROM_EMAIL", "noreply@linkumrah.com"),
+                            recipient_list=[recipient_email],
+                            fail_silently=True,
+                        )
+                    except Exception:
+                        pass
         elif event_type in {"checkout.session.expired", "payment_intent.payment_failed"}:
             if contrib.status == PlatformContribution.Status.PENDING:
                 contrib.status = PlatformContribution.Status.FAILED

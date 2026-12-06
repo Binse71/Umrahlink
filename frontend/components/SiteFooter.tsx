@@ -105,7 +105,10 @@ export default function SiteFooter() {
                 <Link href="/disputes">{t("Dispute Resolution", "حل النزاعات")}</Link>
               </li>
               <li>
-                <Link href="/guide#legal">{t("Platform Terms & Role", "الشروط والدور القانوني")}</Link>
+                <Link href="/privacy">{t("Privacy Policy", "سياسة الخصوصية")}</Link>
+              </li>
+              <li>
+                <Link href="/terms">{t("Terms of Service", "شروط الخدمة")}</Link>
               </li>
             </ul>
           </div>

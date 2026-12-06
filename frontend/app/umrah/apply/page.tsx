@@ -628,7 +628,18 @@ function UmrahApplyInner() {
                     </button>
                   </div>
                 </div>
-                <div style={{ display: "flex", justifyContent: "space-between", marginTop: 20 }}>
+                <p style={{ margin: "14px 0 0", fontSize: 13, color: "#4b5563" }}>
+                  {t("By submitting, you agree to the ", "بإرسال الطلب فإنك توافق على ")}
+                  <Link href="/terms" style={{ color: "#06452f", fontWeight: 600 }}>
+                    {t("Terms of Service", "شروط الخدمة")}
+                  </Link>
+                  {t(" and ", " و")}
+                  <Link href="/privacy" style={{ color: "#06452f", fontWeight: 600 }}>
+                    {t("Privacy Policy", "سياسة الخصوصية")}
+                  </Link>
+                  .
+                </p>
+                <div style={{ display: "flex", justifyContent: "space-between", marginTop: 16 }}>
                   <button type="button" className={ws.wsBtnSecondary} onClick={() => goToStep(4)}>
                     {t("Previous", "السابق")}
                   </button>

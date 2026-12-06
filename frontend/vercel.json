@@ -1,0 +1,7 @@
+{
+  "git": {
+    "deploymentEnabled": {
+      "release/umrah-link-2.0": false
+    }
+  }
+}

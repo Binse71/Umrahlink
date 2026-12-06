@@ -35,9 +35,9 @@
   - Dispute evidence (`disputes.DisputeEvidence.file_upload` — private ACL)
   - Temporary Umrah Badal completion proof videos (`bookings.BookingUmrahBadalEvidence.video_upload` — private ACL)
 - **Integration path:** Install `django-storages[s3]` + `boto3` when R2 is provisioned; route private models (`PrivateDocument`, `BookingUmrahBadalEvidence`, `DisputeEvidence`) through a private R2 bucket/storage backend with short-lived presigned URLs.
-- **Umrah Proof Video Secure Deletion Policy:**
+- **Umrah Proof Video Secure Deletion Policy (Proposed — Pending Owner Approval):**
   - Never delete while booking status is `REQUESTED`, `ACCEPTED`, or `IN_PROGRESS`.
   - Never delete while an active/unresolved `Dispute` (`OPEN` / `UNDER_REVIEW`) exists on the booking.
   - Delete R2 object and clear/mark purged via scheduled daily cleanup command only after **both**:
     1. Booking is `COMPLETED` (customer confirmed) or `CANCELLED`, and
-    2. A post-completion download/review window (e.g., **14 days** after completion/last customer download) has elapsed with zero unresolved disputes, recording a `SecurityAuditEvent`.
+    2. An owner-approved post-completion download/review window (proposed example: 14 days after completion/last customer download — **final duration pending owner approval**) has elapsed with zero unresolved disputes, recording a `SecurityAuditEvent`.

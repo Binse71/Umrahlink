@@ -2,8 +2,8 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useParams } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useParams, useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import { BadgeCheck, Calendar, Clock, Globe, MapPin, Star } from "lucide-react";
 
 import AppTopNav from "@/components/AppTopNav";
@@ -20,8 +20,9 @@ import {
   listAvailability,
   listReviews,
 } from "@/lib/api";
-import { getStoredUser } from "@/lib/auth-client";
+import { buildSignInUrl, getStoredUser } from "@/lib/auth-client";
 import { withLocale } from "@/lib/i18n";
+import { resolveReturnPath, withReturnTo } from "@/lib/navigation";
 
 function serviceTypeLabel(type: ServiceType, t: (en: string, ar: string) => string) {
   if (type === "UMRAH_BADAL") return t("Umrah Badal", "عمرة بدل");
@@ -35,11 +36,14 @@ function serviceTypeImage(type: ServiceType) {
   return "/images/service-assistant.jpg";
 }
 
-export default function ServiceDetailPage() {
+function ServiceDetailsInner() {
   const params = useParams<{ id: string }>();
+  const searchParams = useSearchParams();
   const { locale } = useLanguage();
   const t = (en: string, ar: string) => withLocale(locale, en, ar);
   const serviceId = useMemo(() => Number.parseInt(params.id ?? "", 10), [params.id]);
+  const currentServicePath = `/services/${Number.isNaN(serviceId) ? "" : serviceId}`;
+  const backHref = resolveReturnPath(searchParams, "/marketplace", "/umrah", currentServicePath);
   const storedUser = getStoredUser();
 
   const [service, setService] = useState<Service | null>(null);
@@ -91,7 +95,7 @@ export default function ServiceDetailPage() {
 
       <main className="ul-container" style={{ paddingBlock: "2.5rem 5rem" }}>
         <nav aria-label="Breadcrumb" style={{ marginBottom: "1.5rem", fontSize: "0.875rem", color: "var(--ul-muted)" }}>
-          <Link href="/marketplace" style={{ color: "var(--ul-green)", fontWeight: 500 }}>
+          <Link href={backHref} style={{ color: "var(--ul-green)", fontWeight: 500 }}>
             {t("Umrah Services Marketplace", "سوق خدمات العمرة")}
           </Link>
           <span style={{ marginInline: "0.5rem" }}>/</span>
@@ -107,7 +111,7 @@ export default function ServiceDetailPage() {
             <h2>{t("Service unavailable", "الخدمة غير متاحة")}</h2>
             <p>{t("We could not load this service right now", "تعذر تحميل هذه الخدمة في الوقت الحالي")}</p>
             <div style={{ marginTop: "1rem" }}>
-              <Link href="/marketplace" className="ul-btn ul-btn-outline ul-btn-sm">
+              <Link href={backHref} className="ul-btn ul-btn-outline ul-btn-sm">
                 {t("Back to Marketplace", "العودة إلى السوق")}
               </Link>
             </div>
@@ -192,7 +196,7 @@ export default function ServiceDetailPage() {
                         </p>
                       </div>
                     </div>
-                    <Link href={`/providers/${provider.id}`} className="ul-btn ul-btn-outline ul-btn-sm">
+                    <Link href={withReturnTo(`/providers/${provider.id}`, currentServicePath)} className="ul-btn ul-btn-outline ul-btn-sm">
                       {t("View Provider Profile", "عرض ملف المزود")}
                     </Link>
                   </div>
@@ -271,7 +275,11 @@ export default function ServiceDetailPage() {
               )}
 
               <Link
-                href={storedUser ? `/bookings/new?service=${service.id}` : "/signin"}
+                href={
+                  storedUser
+                    ? withReturnTo(`/bookings/new?service=${service.id}`, currentServicePath)
+                    : buildSignInUrl(`/bookings/new?service=${service.id}`)
+                }
                 className="ul-btn ul-btn-primary ul-btn-block"
               >
                 {storedUser ? t("Continue to Booking", "المتابعة إلى الحجز") : t("Sign In to Book", "سجّل الدخول للحجز")}
@@ -290,5 +298,13 @@ export default function ServiceDetailPage() {
 
       <SiteFooter />
     </div>
+  );
+}
+
+export default function ServiceDetailsPage() {
+  return (
+    <Suspense fallback={<div className="page-shell" />}>
+      <ServiceDetailsInner />
+    </Suspense>
   );
 }

@@ -41,7 +41,7 @@ export default function SiteFooter() {
             <h3 className="ul-footer-heading">{t("Divisions", "الأقسام")}</h3>
             <ul className="ul-footer-list">
               <li>
-                <Link href="/marketplace">{t("Umrah Services", "خدمات العمرة")}</Link>
+                <Link href="/umrah">{t("Umrah Services", "خدمات العمرة")}</Link>
               </li>
               <li>
                 <Link href={ENABLE_LINK_LEARN ? "/learn" : "/#link-learn"}>
@@ -52,9 +52,8 @@ export default function SiteFooter() {
                 </Link>
               </li>
               <li>
-                <Link href="/#link-requests">
+                <Link href="/requests">
                   {t("Link Requests", "لينك للطلبات")}
-                  <span className="ul-footer-note"> ({t("Coming soon", "قريباً")})</span>
                 </Link>
               </li>
             </ul>
@@ -67,7 +66,7 @@ export default function SiteFooter() {
                 <Link href="/marketplace">{t("Browse Services", "تصفح الخدمات")}</Link>
               </li>
               <li>
-                <Link href="/signup/customer">{t("Create Customer Account", "إنشاء حساب عميل")}</Link>
+                <Link href="/signup">{t("Create account", "إنشاء حساب")}</Link>
               </li>
               <li>
                 <Link href="/signin">{t("Sign In", "تسجيل الدخول")}</Link>
@@ -82,7 +81,7 @@ export default function SiteFooter() {
             <h3 className="ul-footer-heading">{t("Providers", "مزودو الخدمات")}</h3>
             <ul className="ul-footer-list">
               <li>
-                <Link href="/signup/provider">{t("Become a Provider", "انضم كمزود خدمة")}</Link>
+                <Link href="/become-provider">{t("Become a Provider", "انضم كمزود خدمة")}</Link>
               </li>
               <li>
                 <Link href="/dashboard/provider">{t("Provider Dashboard", "لوحة المزود")}</Link>
@@ -98,6 +97,9 @@ export default function SiteFooter() {
             <ul className="ul-footer-list">
               <li>
                 <Link href="/guide">{t("Help & Platform Guide", "المساعدة ودليل المنصة")}</Link>
+              </li>
+              <li>
+                <Link href="/support-us">{t("Support Umrah Link", "ادعم عمرة لينك")}</Link>
               </li>
               <li>
                 <Link href="/disputes">{t("Dispute Resolution", "حل النزاعات")}</Link>

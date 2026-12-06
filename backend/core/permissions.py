@@ -23,12 +23,24 @@ class IsStaffWithVerified2FA(BasePermission):
         return bool(cfg and cfg.is_enabled)
 
 
-class IsProviderAccount(BasePermission):
-    message = "Only provider accounts can perform this action."
+class IsStandardAccount(BasePermission):
+    message = "Only standard user accounts can perform this action."
 
     def has_permission(self, request, _view):
         user = request.user
-        return bool(user and user.is_authenticated and user.role == User.Role.PROVIDER)
+        return bool(user and user.is_authenticated and not user.is_staff and user.role != User.Role.ADMIN)
+
+
+class IsProviderAccount(BasePermission):
+    message = "Only standard user accounts with provider capabilities can perform this action."
+
+    def has_permission(self, request, _view):
+        user = request.user
+        if not (user and user.is_authenticated):
+            return False
+        if user.is_staff or user.role == User.Role.ADMIN:
+            return False
+        return bool(getattr(user, "has_provider_record", False) or user.role == User.Role.PROVIDER)
 
 
 class IsApprovedTeacherWith2FA(BasePermission):
@@ -36,7 +48,7 @@ class IsApprovedTeacherWith2FA(BasePermission):
 
     def has_permission(self, request, _view):
         user = request.user
-        if not (user and user.is_authenticated and user.role == User.Role.PROVIDER):
+        if not (user and user.is_authenticated) or user.is_staff or user.role == User.Role.ADMIN:
             return False
         has_membership = ProviderMembership.objects.filter(
             user=user,

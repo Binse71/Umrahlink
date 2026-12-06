@@ -63,3 +63,14 @@ Implemented in `backend/core/` and mounted under `/api/v2/`:
 - Onboarding: `POST /api/v2/learn/apply/register/`, `GET/PATCH /api/v2/learn/teacher/onboarding/`, `POST /api/v2/learn/teacher/onboarding/submit/` (requires mandatory TOTP 2FA, private document upload, and terms acceptance).
 - Staff verification (`IsStaffWithVerified2FA`): `GET/RETRIEVE /api/v2/learn/staff/applications/` and `POST .../{review,request-info,approve,reject,suspend}/` (including separate `child_teaching_approved` flag and `TeacherApplicationAuditEvent`).
 - Teacher dashboard (`IsApprovedTeacherWith2FA` for publishing/offers/availability): `GET /api/v2/learn/teacher/overview/`, `GET/PATCH /api/v2/learn/teacher/profile/`, CRUD `/api/v2/learn/teacher/qualifications/`, CRUD + `{publish,unpublish,archive}` `/api/v2/learn/teacher/offers/` (blocks `KIDS`/`kids-learning` unless `child_teaching_approved=True`), `/api/v2/learn/teacher/availability/{rules,blocked-dates}/`, and `GET /api/v2/learn/teacher/earnings/`.
+
+
+---
+## Phase 10.2A Addendum — Technical Design
+- `core.permissions`: capability + `ProviderMembership` checks replace exclusive `role == CUSTOMER` / `role == PROVIDER`.
+- Self-booking/self-purchase/self-review guards enforced in `bookings`, `marketplace`, `learn`, and `requests_div`.
+
+
+## Phase 11 Update — Technical Design
+- New bookings/orders/packages default to `pricing_policy_version="v3_free_direct"` when `FREE_MARKETPLACE_DIRECT_PAYMENTS=True`, blocking legacy service Stripe checkout (`400`) and skipping platform ledger entries.
+- Voluntary contributions use `core.PlatformContribution` and `/api/v2/contributions/webhook/` (`metadata.purpose == "PLATFORM_CONTRIBUTION"`), strictly isolated from booking/payout ledgers.

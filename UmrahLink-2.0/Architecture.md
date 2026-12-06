@@ -41,3 +41,13 @@ Environment separation, secrets via environment variables (protect `backend/.env
 - Providers set all prices and discounts without platform minimum or maximum; payment processor limits still apply. Snapshot accepted prices.
 - Unified **8% commission deducted from provider service price** (92% net to provider); separately disclosed customer Stripe processing fees where permitted. USD for new divisions.
 - Preserve existing logo, users, bookings, routes, payment history, working features, and iOS application (out of scope). English/Arabic with full RTL. No implementation or deployment of a phase until explicitly authorized.
+
+
+---
+## Phase 10.2A Addendum — Unified Account Architecture
+Customer and Provider are capabilities on a single standard `accounts.User` identity, governed by `core.ProviderMembership` per division (`UMRAH`, `LEARN`, `REQUESTS`) and `User.active_workspace_mode` (`CUSTOMER` | `PROVIDER`, preference only). Self-transactions (`customer_id == provider_user_id`) are rejected server-side across all divisions.
+
+
+## Phase 11 Update — Architecture & Design
+- Preserves `#FFFFFF`, `#F5F5F7`, `#1D1D1F`, `#06452F`, `#C69A29` palette, Inter + IBM Plex Sans Arabic, and EN/AR RTL.
+- Adds `DirectPaymentNotice`, `TwoFactorSetupCard` (QR + 6-digit TOTP + recovery codes), `/support-us`, and `/guide#legal` disclosures.

@@ -412,6 +412,7 @@ export interface LearnPackagePurchase {
   offer_id: number;
   status: string;
   payment_status: string;
+  pricing_policy_version?: string;
   total_lessons: number;
   duration_minutes: number;
   currency: string;
@@ -654,6 +655,21 @@ export async function verifyLearnPayment(token: string, sessionId: string) {
   return parseOrThrow(res);
 }
 
+export async function fetchTeacherPackages(token: string) {
+  const res = await fetch(`${API_BASE}/v2/learn/teacher/packages/`, {
+    headers: authHeaders(token, false),
+  });
+  return parseOrThrow(res);
+}
+
+export async function activateTeacherPackage(token: string, packageId: number) {
+  const res = await fetch(`${API_BASE}/v2/learn/packages/${packageId}/activate/`, {
+    method: "POST",
+    headers: authHeaders(token),
+  });
+  return parseOrThrow(res);
+}
+
 export async function fetchTeacherWithdrawals(token: string) {
   const res = await fetch(`${API_BASE}/v2/learn/teacher/withdrawals/`, {
     headers: authHeaders(token, false),
@@ -679,11 +695,11 @@ export async function fetchTeacherGoogleStatus(token: string) {
   return parseOrThrow(res);
 }
 
-export async function connectTeacherGoogle(token: string, code = "") {
+export async function connectTeacherGoogle(token: string, code = "", state = "") {
   const res = await fetch(`${API_BASE}/v2/learn/teacher/google/connect/`, {
     method: "POST",
     headers: authHeaders(token),
-    body: JSON.stringify({ code }),
+    body: JSON.stringify({ code, state }),
   });
   return parseOrThrow(res);
 }
@@ -701,6 +717,112 @@ export async function fetchLearnClassroom(token: string, bookingId: number | str
   const res = await fetch(`${API_BASE}/v2/learn/bookings/${bookingId}/classroom/`, {
     headers: authHeaders(token, false),
     cache: "no-store",
+  });
+  return parseOrThrow(res);
+}
+
+// ---------------------------------------------------------------------------
+// Phase 5 Completion — Student Learning Workspace, Goals, Homework, Notes, Family
+// ---------------------------------------------------------------------------
+
+export async function fetchStudentWorkspace(token: string) {
+  const res = await fetch(`${API_BASE}/v2/learn/student/workspace/`, {
+    headers: authHeaders(token, false),
+    cache: "no-store",
+  });
+  return parseOrThrow(res);
+}
+
+export async function createLearningGoal(
+  token: string,
+  payload: { student_id: number; title: string; description?: string; target_date?: string | null; progress_percent?: number }
+) {
+  const res = await fetch(`${API_BASE}/v2/learn/goals/`, {
+    method: "POST",
+    headers: authHeaders(token),
+    body: JSON.stringify(payload),
+  });
+  return parseOrThrow(res);
+}
+
+export async function updateLearningGoal(
+  token: string,
+  goalId: number,
+  payload: { progress_percent?: number; status?: string; description?: string }
+) {
+  const res = await fetch(`${API_BASE}/v2/learn/goals/${goalId}/`, {
+    method: "PATCH",
+    headers: authHeaders(token),
+    body: JSON.stringify(payload),
+  });
+  return parseOrThrow(res);
+}
+
+export async function createHomework(
+  token: string,
+  payload: { student_id: number; booking_id?: number | null; goal_id?: number | null; title: string; instructions: string }
+) {
+  const res = await fetch(`${API_BASE}/v2/learn/homework/`, {
+    method: "POST",
+    headers: authHeaders(token),
+    body: JSON.stringify(payload),
+  });
+  return parseOrThrow(res);
+}
+
+export async function submitHomework(token: string, homeworkId: number, submission_text: string) {
+  const res = await fetch(`${API_BASE}/v2/learn/homework/${homeworkId}/submit/`, {
+    method: "POST",
+    headers: authHeaders(token),
+    body: JSON.stringify({ submission_text }),
+  });
+  return parseOrThrow(res);
+}
+
+export async function reviewHomework(
+  token: string,
+  homeworkId: number,
+  decision: "APPROVED" | "REVISION_REQUESTED",
+  teacher_feedback = ""
+) {
+  const res = await fetch(`${API_BASE}/v2/learn/homework/${homeworkId}/review/`, {
+    method: "POST",
+    headers: authHeaders(token),
+    body: JSON.stringify({ decision, teacher_feedback }),
+  });
+  return parseOrThrow(res);
+}
+
+export async function createBookingNote(
+  token: string,
+  bookingId: number,
+  content: string,
+  is_private_teacher_note = false
+) {
+  const res = await fetch(`${API_BASE}/v2/learn/bookings/${bookingId}/notes/`, {
+    method: "POST",
+    headers: authHeaders(token),
+    body: JSON.stringify({ content, is_private_teacher_note }),
+  });
+  return parseOrThrow(res);
+}
+
+export async function fetchLearnerProfiles(token: string) {
+  const res = await fetch(`${API_BASE}/v2/learn/learners/`, {
+    headers: authHeaders(token, false),
+    cache: "no-store",
+  });
+  return parseOrThrow(res);
+}
+
+export async function createLearnerProfile(
+  token: string,
+  payload: { display_name: string; age_group: "ADULT" | "CHILD"; birth_year?: number | null; guardian_consent_accepted: boolean; learning_notes?: string }
+) {
+  const res = await fetch(`${API_BASE}/v2/learn/learners/`, {
+    method: "POST",
+    headers: authHeaders(token),
+    body: JSON.stringify(payload),
   });
   return parseOrThrow(res);
 }

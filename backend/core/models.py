@@ -23,8 +23,10 @@ def private_document_upload_path(instance, filename: str) -> str:
 
 class ProviderMembership(models.Model):
     class Status(models.TextChoices):
+        DRAFT = "DRAFT", "Draft"
         PENDING = "PENDING", "Pending"
         UNDER_REVIEW = "UNDER_REVIEW", "Under Review"
+        INFO_REQUIRED = "INFO_REQUIRED", "Additional Information Required"
         APPROVED = "APPROVED", "Approved"
         REJECTED = "REJECTED", "Rejected"
         SUSPENDED = "SUSPENDED", "Suspended"
@@ -58,8 +60,8 @@ class ProviderMembership(models.Model):
         ]
 
     def clean(self):
-        if self.user.role != User.Role.PROVIDER:
-            raise ValidationError("Only provider accounts can hold division memberships.")
+        if self.user.is_staff or self.user.role == User.Role.ADMIN:
+            raise ValidationError("Staff accounts cannot hold public division memberships.")
 
     @property
     def is_approved(self) -> bool:
@@ -268,7 +270,18 @@ class WithdrawalRequest(models.Model):
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.PENDING)
     idempotency_key = models.CharField(max_length=160, unique=True)
     payout_method = models.CharField(max_length=32, blank=True)
+    payout_country = models.CharField(max_length=80, blank=True)
+    payout_destination_snapshot = models.JSONField(default=dict, blank=True)
     payout_reference = models.CharField(max_length=140, blank=True)
+    payment_evidence_note = models.TextField(blank=True)
+    external_provider = models.CharField(max_length=80, blank=True)
+    transferred_amount = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    destination_currency = models.CharField(max_length=8, blank=True)
+    exchange_rate = models.DecimalField(max_digits=14, decimal_places=6, null=True, blank=True)
+    transfer_fee = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    stripe_transfer_id = models.CharField(max_length=120, blank=True)
+    stripe_transfer_status = models.CharField(max_length=30, blank=True)
+    stripe_payout_status = models.CharField(max_length=30, blank=True)
     admin_note = models.TextField(blank=True)
     reviewed_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -301,6 +314,7 @@ class UserTwoFactorConfig(models.Model):
     is_mandatory = models.BooleanField(default=False)
     verified_at = models.DateTimeField(null=True, blank=True)
     last_verified_step = models.BigIntegerField(null=True, blank=True)
+    recovery_codes_hashes = models.JSONField(default=list, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -319,6 +333,52 @@ class SecurityAuditEvent(models.Model):
     ip_address = models.GenericIPAddressField(null=True, blank=True)
     metadata = models.JSONField(default=dict, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
+
+
+class PlatformContribution(models.Model):
+    class ContributionType(models.TextChoices):
+        ONE_TIME = "ONE_TIME", "One-time"
+        MONTHLY = "MONTHLY", "Monthly"
+
+    class Status(models.TextChoices):
+        PENDING = "PENDING", "Pending"
+        CONFIRMED = "CONFIRMED", "Confirmed"
+        FAILED = "FAILED", "Failed"
+        CANCELLED = "CANCELLED", "Cancelled"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="platform_contributions",
+    )
+    contributor_email = models.EmailField(blank=True)
+    contribution_type = models.CharField(
+        max_length=16,
+        choices=ContributionType.choices,
+        default=ContributionType.ONE_TIME,
+    )
+    amount_usd = models.DecimalField(max_digits=10, decimal_places=2)
+    currency = models.CharField(max_length=3, default="USD")
+    status = models.CharField(max_length=16, choices=Status.choices, default=Status.PENDING, db_index=True)
+    stripe_session_id = models.CharField(max_length=140, blank=True, db_index=True)
+    stripe_payment_intent_id = models.CharField(max_length=140, blank=True)
+    stripe_subscription_id = models.CharField(max_length=140, blank=True)
+    idempotency_key = models.CharField(max_length=140, unique=True)
+    public_consent = models.BooleanField(default=False)
+    note = models.CharField(max_length=240, blank=True)
+    confirmed_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def clean(self):
+        if self.amount_usd is None or Decimal(str(self.amount_usd)) < Decimal("1.00"):
+            raise ValidationError("Contribution amount must be at least $1.00 USD.")
 
     objects = LedgerEntryManager()
 

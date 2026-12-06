@@ -15,10 +15,10 @@
 - Preserve the original Umrah Link logo (`frontend/public/umrah-link-logo.png`, `frontend/public/umrah-link-logo-transparent.png`) without distortion or replacement.
 - Never replace existing working functionality unnecessarily. Allow controlled, regression-tested extensions to shared modules (`core/`, `bookings/stripe_gateway.py`, `frontend/components/`, `frontend/lib/`) only when required by approved specifications.
 
-### II. Platform Boundaries & Role Isolation (NON-NEGOTIABLE)
+### II. Platform Boundaries & Unified Account Architecture (NON-NEGOTIABLE)
 - **Three Platform Divisions Only:** `Umrah Services`, `Link Learn`, and `Link Requests`. No `Explore` or `Shop`.
-- **Two Public Account Types Only:** `CUSTOMER` and `PROVIDER` (unified multi-division provider onboarding via `core.ProviderMembership`).
-- **Private Staff Administration:** Staff accounts are separated from public authentication, accessed exclusively via `admin.linkumrah.com` (Phase 7 target), with mandatory TOTP 2FA (`IsStaffWithVerified2FA`) and no public admin registration or login links.
+- **Unified Standard Account Model (Phase 10.2A Owner Decision):** Customer and Provider are **no longer mutually exclusive account roles**. Every standard account (`is_staff=False`) has customer capabilities by default and may apply independently for provider capabilities across any combination of the three divisions (`core.ProviderMembership` for `UMRAH`, `LEARN`, `REQUESTS`). Customer mode and Provider mode (`active_workspace_mode`) are workspace preferences only and never grant permissions. Self-booking, self-purchasing, and self-reviewing are strictly prohibited at the backend.
+- **Private Staff Administration:** Staff accounts (`is_staff=True` / `ADMIN`) remain strictly separated from standard accounts, accessed exclusively via `admin.linkumrah.com` (`/staff-portal` locally), with mandatory TOTP 2FA (`IsStaffWithVerified2FA`) and no public admin registration or login links.
 
 ### III. Financial Integrity & Authorised Stripe Gateway (NON-NEGOTIABLE)
 - Preserve `bookings/stripe_gateway.py` as the authorised Stripe payment gateway; never replace Stripe or activate live production payments/withdrawals without explicit owner authorization.
@@ -27,9 +27,10 @@
 - Never trust client roles, totals, payment success redirects, or object IDs without server-side authorization.
 
 ### IV. Approved Design System, Stitch Reference & Islamic Imagery Policy
-- **Authoritative Visual Reference:** `UmrahLink-2.0/design-reference/stitch_umrah_link_marketplace_design_system/` (including `umrah_link_2.0_design_system.md`, `06_prototype_connections_7d6924.md`–`15_requirements_traceability_bf209d.md`, and screen blueprints `h01`–`h05`, `au01`–`au05`, `a01`–`a11`, division flows, dashboards, finance, messaging, and support) governs visual direction and workflow structure across the **entire platform**.
-- The Stitch export is a **visual and workflow reference only**, not production code. Broken static export links must not block implementation; Antigravity implements production Next.js navigation, English & Arabic localization, full `dir="rtl"` / `dir="ltr"` parity, and responsive layouts.
+- **Stitch Workflow-Only Clarification (Owner-Approved Phase 9.8):** `UmrahLink-2.0/design-reference/stitch_umrah_link_marketplace_design_system/` (`06_prototype_connections_7d6924.md`–`15_requirements_traceability_bf209d.md`, screen blueprints) is authoritative for **platform workflows, user journeys, screen requirements, interactions, and functional relationships** (subject to approved business rules). Stitch layouts, typography, and visual components are **references only** and are NOT mandatory visual templates; Antigravity has creative freedom to refine visual hierarchy, spacing, typography, and UI components for a superior user experience without reproducing Stitch designs mechanically.
+- The Stitch export is not production code. Broken static export links must not block implementation; Antigravity implements production Next.js navigation, English & Arabic localization, full `dir="rtl"` / `dir="ltr"` parity, and responsive layouts.
 - **Palette & Typography:** White (`#FFFFFF`), Light Grey (`#F5F5F7`), Graphite (`#1D1D1F`), Forest Green (`#06452F`), Gold (`#C69A29`); `Inter` + `IBM Plex Sans Arabic`; no gradients, glassmorphism, excessive shadows, or fabricated UI data/metrics.
+- **Unified Account, Dashboard & Auth Design Direction (Owner-Approved 12 Visual References):** Authenticated workspaces, global navigation, mode switching (`Customer | Provider`), unified sign-in/sign-up, independent division cards/applications, shared financial overview, and shared account settings follow the 12 owner-supplied visual references (combining Apple simplicity, Linear workspace organization, Stripe financial clarity, and Airbnb/Preply/Upwork marketplace usability) while preserving the original Umrah Link logo without containers/borders and avoiding unnecessary full stops in UI labels/headings/buttons/status chips.
 - **Mandatory Islamic Imagery Policy:** Every woman or girl depicted in platform-created assets must wear hijab (hair, neck, shoulders covered) and modest loose-fitting clothing; male subjects must dress modestly.
 
 ### V. Link Learn & Link Requests Approved Policies
@@ -62,3 +63,10 @@
 - All future specifications (`001-*`, `002-*`, ...) live under `.specify/specs/` and are driven through Spec Kit skills (`/speckit-constitution`, `/speckit-specify`, `/speckit-clarify`, `/speckit-plan`, `/speckit-tasks`, `/speckit-analyze`, `/speckit-implement`, `/speckit-converge`).
 - **Strict Authorization Gate:** Do not commit, push, deploy, modify production databases/credentials, or initiate Phase 6+ without explicit owner authorization.
 - Every implementation phase must pass backend tests against **PostgreSQL 16** (`backend/.env.postgres.local`) and `cd frontend && npm run lint && npm run build`.
+
+
+## Phase 11 Amendment — Free Marketplace & Community-Supported Model (Owner-Approved)
+- **Zero-Commission Marketplace:** Umrah Link launches as a free, zero-commission (`0%`) marketplace across Umrah Services, Link Learn, and Link Requests (`pricing_policy_version = v3_free_direct`).
+- **Direct External Payments:** Customers and providers arrange service payments directly between themselves. Umrah Link does not collect, hold, or guarantee new service payments.
+- **Historical Financial Preservation:** Existing `v1_legacy_4pct_split` and `v2_8pct_provider_deducted` records retain their original commission, escrow, refund, withdrawal, and dispute obligations.
+- **Voluntary Contributions:** Optional community support is handled via `/support-us` (`PlatformContribution`, `purpose=PLATFORM_CONTRIBUTION`) using existing Stripe Checkout, strictly isolated from service bookings, earnings, and account privileges.

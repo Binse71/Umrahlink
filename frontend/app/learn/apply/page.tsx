@@ -1,15 +1,26 @@
 "use client";
 
 import Link from "next/link";
-import { CheckCircle2, Lock, ShieldCheck, Upload } from "lucide-react";
-import { FormEvent, useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { CheckCircle2, Lock, ShieldCheck } from "lucide-react";
+import { FormEvent, Suspense, useEffect, useState } from "react";
 
 import AppTopNav from "@/components/AppTopNav";
+import { DocumentUploadField } from "@/components/DocumentUploadField";
+import { TwoFactorSetupCard } from "@/components/TwoFactorSetupCard";
+import { CountrySelector } from "@/components/intl/CountrySelector";
+import { GenderSelector } from "@/components/intl/GenderSelector";
+import { LanguageMultiSelector } from "@/components/intl/LanguageMultiSelector";
+import { PhoneInput } from "@/components/intl/PhoneInput";
+import { SkillsSelector } from "@/components/intl/SkillsSelector";
+import { TimezoneSelector } from "@/components/intl/TimezoneSelector";
 import { useLanguage } from "@/components/LanguageProvider";
 import SiteFooter from "@/components/SiteFooter";
 import { getAuthToken, getStoredUser, saveAuth } from "@/lib/auth-client";
 import { ENABLE_LINK_LEARN } from "@/lib/feature-flags";
 import { withLocale } from "@/lib/i18n";
+import { detectBrowserTimezone, LEARN_SPECIALISATION_SUGGESTIONS } from "@/lib/intl-data";
+import { resolveReturnPath, useUnsavedChangesWarning } from "@/lib/navigation";
 import {
   LearnCategory,
   LearnQualification,
@@ -34,10 +45,12 @@ const STEPS = [
   { id: 5, en: "Review & submit", ar: "المراجعة والإرسال" },
 ];
 
-export default function TeacherOnboardingWizardPage() {
+function TeacherOnboardingWizardInner() {
+  const searchParams = useSearchParams();
   const { locale } = useLanguage();
   const t = (en: string, ar: string) => withLocale(locale, en, ar);
   const isArabic = locale === "ar";
+  const exitHref = resolveReturnPath(searchParams, "/dashboard/provider", "/learn", "/learn/apply");
 
   const [token, setToken] = useState<string | null>(null);
   const [userRole, setUserRole] = useState<string | null>(null);
@@ -54,7 +67,7 @@ export default function TeacherOnboardingWizardPage() {
   const [legalName, setLegalName] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [country, setCountry] = useState("");
-  const [timezone, setTimezone] = useState("UTC");
+  const [timezone, setTimezone] = useState(() => detectBrowserTimezone());
   const [phoneContact, setPhoneContact] = useState("");
 
   // Step 2
@@ -63,8 +76,8 @@ export default function TeacherOnboardingWizardPage() {
   const [teachingApproach, setTeachingApproach] = useState("");
   const [yearsExperience, setYearsExperience] = useState("1");
   const [gender, setGender] = useState("");
-  const [spokenLanguagesText, setSpokenLanguagesText] = useState("Arabic, English");
-  const [specialisationsText, setSpecialisationsText] = useState("");
+  const [spokenLanguages, setSpokenLanguages] = useState<string[]>(["Arabic", "English"]);
+  const [specialisations, setSpecialisations] = useState<string[]>([]);
   const [selectedSlugs, setSelectedSlugs] = useState<string[]>([]);
   const [intendedAgeGroups, setIntendedAgeGroups] = useState<string[]>(["ADULTS"]);
   const [photoFile, setPhotoFile] = useState<File | null>(null);
@@ -78,6 +91,7 @@ export default function TeacherOnboardingWizardPage() {
 
   // Step 4
   const [docUploadedCount, setDocUploadedCount] = useState(0);
+  const [docFile, setDocFile] = useState<File | null>(null);
   const [twoFactorEnabled, setTwoFactorEnabled] = useState(false);
   const [totpSecret, setTotpSecret] = useState("");
   const [totpCode, setTotpCode] = useState("");
@@ -94,22 +108,22 @@ export default function TeacherOnboardingWizardPage() {
     setToken(storedToken);
     setUserRole(storedUser?.role || null);
 
-    if (storedToken && storedUser?.role === "PROVIDER") {
+    if (storedToken && storedUser && !storedUser.is_staff && storedUser.role !== "ADMIN") {
       fetchTeacherOnboarding(storedToken)
         .then((d) => {
           setEmail(d.email || storedUser.email || "");
           setLegalName(d.legal_name || "");
           setDisplayName(d.display_name || "");
           setCountry(d.country || "");
-          setTimezone(d.timezone || "UTC");
+          setTimezone(d.timezone && d.timezone !== "UTC" ? d.timezone : detectBrowserTimezone());
           setPhoneContact(d.phone_contact || "");
           setHeadline(d.headline || "");
           setBio(d.bio || "");
           setTeachingApproach(d.teaching_approach || "");
           setYearsExperience(String(d.years_experience ?? 0));
           setGender(d.gender || "");
-          setSpokenLanguagesText((d.spoken_languages || []).join(", "));
-          setSpecialisationsText((d.specialisations || []).join(", "));
+          setSpokenLanguages(Array.isArray(d.spoken_languages) && d.spoken_languages.length > 0 ? d.spoken_languages : ["Arabic", "English"]);
+          setSpecialisations(Array.isArray(d.specialisations) ? d.specialisations : []);
           setSelectedSlugs((d.subjects || []).map((s: LearnCategory) => s.slug));
           setIntendedAgeGroups(d.intended_age_groups?.length ? d.intended_age_groups : ["ADULTS"]);
           setPhotoUrl(d.photo_url || "");
@@ -124,6 +138,14 @@ export default function TeacherOnboardingWizardPage() {
       setLoading(false);
     }
   }, []);
+
+  const hasUnsavedDraft =
+    ENABLE_LINK_LEARN &&
+    applicationStatus !== "APPROVED" &&
+    applicationStatus !== "SUBMITTED" &&
+    applicationStatus !== "UNDER_REVIEW" &&
+    Boolean(displayName.trim() || headline.trim() || bio.trim());
+  useUnsavedChangesWarning(hasUnsavedDraft && !saving);
 
   if (!ENABLE_LINK_LEARN) {
     return (
@@ -141,28 +163,8 @@ export default function TeacherOnboardingWizardPage() {
     );
   }
 
-  if (userRole === "CUSTOMER") {
-    return (
-      <div className={styles.page}>
-        <AppTopNav />
-        <main className={styles.section}>
-          <div className="ul-container">
-            <div className={styles.emptyEditorial}>
-              <h1 className={styles.sectionTitle}>
-                {t("Teacher applications require a Provider account", "يتطلب التقديم كمعلم حساب مزود خدمة")}
-              </h1>
-              <p className={styles.sectionLead}>
-                {t(
-                  "You are currently signed in with a Customer account. Sign out to register as a teacher.",
-                  "أنت مسجل الدخول حالياً بحساب عميل. سجّل الخروج للتسجيل كمعلم."
-                )}
-              </p>
-            </div>
-          </div>
-        </main>
-        <SiteFooter />
-      </div>
-    );
+  if (false && userRole === "CUSTOMER") {
+    return null;
   }
 
   async function handleStep1Submit(e: FormEvent) {
@@ -184,7 +186,7 @@ export default function TeacherOnboardingWizardPage() {
         saveAuth({ token: res.token, user: res.user }, true);
         setToken(res.token);
         setUserRole(res.user.role);
-        setSuccessMsg(t("Provider account created and draft saved.", "تم إنشاء حساب المزود وحفظ المسودة."));
+        setSuccessMsg(t("Account created and draft saved", "تم إنشاء الحساب وحفظ المسودة"));
       } else {
         await saveTeacherOnboardingDraft(token, {
           legal_name: legalName,
@@ -210,8 +212,13 @@ export default function TeacherOnboardingWizardPage() {
     setSuccessMsg("");
     setSaving(true);
     try {
-      const langs = spokenLanguagesText.split(",").map((s) => s.trim()).filter(Boolean);
-      const specs = specialisationsText.split(",").map((s) => s.trim()).filter(Boolean);
+      if (!gender) {
+        setErrorMsg(t("Please select Male or Female before continuing", "يرجى اختيار الجنس قبل المتابعة"));
+        setSaving(false);
+        return;
+      }
+      const langs = spokenLanguages;
+      const specs = specialisations;
 
       if (photoFile) {
         const form = new FormData();
@@ -262,8 +269,49 @@ export default function TeacherOnboardingWizardPage() {
     }
   }
 
+  function validateStepForAdvance(currentStep: number): string | null {
+    if (currentStep === 1) {
+      if (!token) return t("Please complete registration or sign in first.", "يرجى إكمال التسجيل أو تسجيل الدخول أولاً.");
+      if (!displayName.trim()) return t("Please enter your public display name.", "يرجى إدخال الاسم الظاهر.");
+      if (!country.trim()) return t("Please select your country.", "يرجى اختيار الدولة.");
+      if (!phoneContact.trim()) return t("Please enter your contact phone number.", "يرجى إدخال رقم الهاتف للتواصل.");
+    }
+    if (currentStep === 2) {
+      if (!headline.trim()) return t("Please enter a short teaching headline.", "يرجى كتابة عنوان تعريفي قصير.");
+      if (!bio.trim()) return t("Please enter your teaching bio.", "يرجى كتابة نبذة تعريفية.");
+      if (!gender) return t("Please select your gender.", "يرجى تحديد الجنس.");
+      if (spokenLanguages.length === 0) return t("Please select at least one spoken language.", "يرجى اختيار لغة واحدة على الأقل.");
+      if (selectedSlugs.length === 0) return t("Please select at least one subject you teach.", "يرجى اختيار مادة تعليمية واحدة على الأقل.");
+    }
+    if (currentStep === 4) {
+      if (!twoFactorEnabled) {
+        return t("Two-factor authentication (2FA) must be enabled before submitting.", "يجب تفعيل المصادقة الثنائية (2FA) قبل المراجعة والإرسال.");
+      }
+    }
+    return null;
+  }
+
+  function goToStep(targetStep: number) {
+    setErrorMsg("");
+    setSuccessMsg("");
+    if (targetStep <= step) {
+      setStep(targetStep);
+      return;
+    }
+    for (let s = step; s < targetStep; s += 1) {
+      const err = validateStepForAdvance(s);
+      if (err) {
+        setErrorMsg(err);
+        setStep(s);
+        return;
+      }
+    }
+    setStep(targetStep);
+  }
+
   async function handleUploadDoc(file: File | null) {
     if (!token || !file) return;
+    setDocFile(file);
     setErrorMsg("");
     setSaving(true);
     try {
@@ -328,6 +376,12 @@ export default function TeacherOnboardingWizardPage() {
       <AppTopNav />
       <main className={styles.sectionCompact}>
         <div className="ul-container" style={{ maxWidth: 880 }}>
+          <div style={{ marginBottom: 12 }}>
+            <Link href={exitHref} style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 13, color: "#6b7280", textDecoration: "none", fontWeight: 500 }}>
+              <span aria-hidden="true">{isArabic ? "›" : "‹"}</span>
+              <span>{t("Exit application", "الخروج من الطلب")}</span>
+            </Link>
+          </div>
           <div className={styles.marketplaceHeader}>
             <div>
               <span className={styles.eyebrow}>{t("LINK LEARN TEACHER ONBOARDING", "التقديم للتدريس في لينك للتعلّم")}</span>
@@ -351,7 +405,7 @@ export default function TeacherOnboardingWizardPage() {
                 type="button"
                 disabled={!token && s.id > 1}
                 className={`${styles.subjectPill} ${step === s.id ? styles.subjectPillActive : ""}`}
-                onClick={() => setStep(s.id)}
+                onClick={() => goToStep(s.id)}
               >
                 {`${s.id}. ${isArabic ? s.ar : s.en}`}
               </button>
@@ -414,16 +468,37 @@ export default function TeacherOnboardingWizardPage() {
                   <div className={styles.priceRow}>
                     <div className={styles.filterGroup}>
                       <label className={styles.filterLabel}>{t("Country of residence", "بلد الإقامة")}</label>
-                      <input type="text" required className={styles.input} value={country} onChange={(e) => setCountry(e.target.value)} placeholder="Egypt, United Kingdom..." />
+                      <CountrySelector
+                        value={country}
+                        onChange={(code, rec) => {
+                          setCountry(code);
+                          if (rec?.timezones?.length && (!timezone || timezone === "UTC" || timezone === detectBrowserTimezone())) {
+                            setTimezone(rec.timezones[0]);
+                          }
+                        }}
+                        locale={locale}
+                        allowClear={false}
+                        valueMode="code"
+                      />
                     </div>
                     <div className={styles.filterGroup}>
-                      <label className={styles.filterLabel}>{t("IANA Timezone", "المنطقة الزمنية")}</label>
-                      <input type="text" required className={styles.input} value={timezone} onChange={(e) => setTimezone(e.target.value)} placeholder="Africa/Cairo, Europe/London, UTC" />
+                      <label className={styles.filterLabel}>{t("Time zone", "المنطقة الزمنية")}</label>
+                      <TimezoneSelector
+                        value={timezone}
+                        onChange={setTimezone}
+                        countryValue={country}
+                        locale={locale}
+                      />
                     </div>
                   </div>
                   <div className={styles.filterGroup}>
                     <label className={styles.filterLabel}>{t("Contact phone (private)", "رقم الهاتف (خاص)")}</label>
-                    <input type="text" className={styles.input} value={phoneContact} onChange={(e) => setPhoneContact(e.target.value)} />
+                    <PhoneInput
+                      value={phoneContact}
+                      onChange={setPhoneContact}
+                      countryValue={country}
+                      locale={locale}
+                    />
                   </div>
                   <div>
                     <button type="submit" className={styles.btnPrimary} disabled={saving}>
@@ -480,31 +555,52 @@ export default function TeacherOnboardingWizardPage() {
                       })}
                     </div>
                   </div>
-                  <div className={styles.priceRow}>
+                  <div className={styles.priceRow} style={{ alignItems: "end" }}>
                     <div className={styles.filterGroup}>
                       <label className={styles.filterLabel}>{t("Years of experience", "سنوات الخبرة")}</label>
-                      <input type="number" min={0} className={styles.input} value={yearsExperience} onChange={(e) => setYearsExperience(e.target.value)} />
+                      <input
+                        type="number"
+                        min={0}
+                        className={styles.input}
+                        style={{ minHeight: 44, height: 44, boxSizing: "border-box" }}
+                        value={yearsExperience}
+                        onChange={(e) => setYearsExperience(e.target.value)}
+                      />
                     </div>
                     <div className={styles.filterGroup}>
-                      <label className={styles.filterLabel}>{t("Gender (voluntary)", "الجنس (اختياري)")}</label>
-                      <select className={styles.select} value={gender} onChange={(e) => setGender(e.target.value)}>
-                        <option value="">{t("Prefer not to say", "أفضل عدم التحديد")}</option>
-                        <option value="MALE">{t("Male", "معلم")}</option>
-                        <option value="FEMALE">{t("Female", "معلمة")}</option>
-                      </select>
+                      <label className={styles.filterLabel}>{t("Gender", "الجنس")}</label>
+                      <GenderSelector value={gender} onChange={setGender} locale={locale} required />
                     </div>
                   </div>
-                  <div className={styles.priceRow}>
-                    <div className={styles.filterGroup}>
-                      <label className={styles.filterLabel}>{t("Spoken languages (comma-separated)", "اللغات المحكية")}</label>
-                      <input type="text" className={styles.input} value={spokenLanguagesText} onChange={(e) => setSpokenLanguagesText(e.target.value)} />
-                    </div>
-                    <div className={styles.filterGroup}>
-                      <label className={styles.filterLabel}>{t("Specialisations (comma-separated)", "التخصصات الدقيقة")}</label>
-                      <input type="text" className={styles.input} value={specialisationsText} onChange={(e) => setSpecialisationsText(e.target.value)} placeholder="Tajweed, Hifdh, Conversation" />
-                    </div>
+                  <div className={styles.filterGroup}>
+                    <label className={styles.filterLabel}>{t("Spoken languages", "اللغات المحكية")}</label>
+                    <LanguageMultiSelector
+                      values={spokenLanguages}
+                      onChange={setSpokenLanguages}
+                      locale={locale}
+                    />
                   </div>
-                  <div>
+                  <div className={styles.filterGroup}>
+                    <SkillsSelector
+                      values={specialisations}
+                      onChange={setSpecialisations}
+                      suggestions={Array.from(
+                        new Set(
+                          (selectedSlugs.length > 0 ? selectedSlugs : ["quran", "arabic", "islamic-studies", "english"]).flatMap(
+                            (slug) => LEARN_SPECIALISATION_SUGGESTIONS[slug] || []
+                          )
+                        )
+                      )}
+                      locale={locale}
+                      title={t("Specialisations", "التخصصات الدقيقة")}
+                      subtitle={t("Add your areas of expertise to help students discover your profile", "أضف مجالات خبرتك لمساعدة الطلاب في العثور على ملفك")}
+                      placeholder={t("Search or add a specialisation", "ابحث أو أضف تخصصاً")}
+                    />
+                  </div>
+                  <div style={{ display: "flex", gap: 10, justifyContent: "space-between", flexWrap: "wrap" }}>
+                    <button type="button" className={styles.btnSecondary} onClick={() => setStep(1)}>
+                      {t("Back", "رجوع")}
+                    </button>
                     <button type="submit" className={styles.btnPrimary} disabled={saving}>
                       {saving ? t("Saving...", "جاري الحفظ...") : t("Save & continue", "حفظ ومتابعة")}
                     </button>
@@ -555,53 +651,26 @@ export default function TeacherOnboardingWizardPage() {
                 <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
                   <h2 className={styles.categoryTitle}>{t("Step 4 — Private documents & mandatory 2FA", "الخطوة 4 — المستندات الخاصة والمصادقة الثنائية")}</h2>
 
-                  <div className={styles.offerRow} style={{ flexDirection: "column", alignItems: "flex-start" }}>
-                    <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                      <Upload size={18} color="#06452F" />
-                      <strong>{t("Upload identity or qualification document (PDF, JPG, PNG — max 10 MB)", "رفع مستند الهوية أو الشهادة (PDF, JPG, PNG — حد أقصى 10 ميجابايت)")}</strong>
-                    </div>
-                    <input type="file" accept=".pdf,.jpg,.jpeg,.png,.webp" onChange={(e) => handleUploadDoc(e.target.files?.[0] || null)} />
+                  <DocumentUploadField
+                    locale={locale}
+                    label={t("Identity or qualification document", "مستند الهوية أو الشهادة")}
+                    uploading={saving}
+                    uploadedFileName={docFile?.name || null}
+                    onUpload={async (file) => {
+                      await handleUploadDoc(file);
+                    }}
+                    onClear={() => setDocFile(null)}
+                  />
+                  {docUploadedCount > 0 && (
                     <span className={styles.priceSub}>
                       {t(`Uploaded in this session: ${docUploadedCount}`, `عدد الملفات المرفوعة: ${docUploadedCount}`)}
                     </span>
-                  </div>
+                  )}
 
-                  <div className={styles.offerRow} style={{ flexDirection: "column", alignItems: "flex-start" }}>
-                    <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                      <Lock size={18} color="#06452F" />
-                      <strong>{t("Mandatory two-factor authentication (TOTP)", "المصادقة الثنائية الإلزامية")}</strong>
-                    </div>
-                    {twoFactorEnabled ? (
-                      <span className={styles.verifiedTag}>{t("2FA Verified & Enabled", "المصادقة الثنائية مفعّلة")}</span>
-                    ) : (
-                      <>
-                        {!totpSecret ? (
-                          <button type="button" className={styles.btnSecondary} onClick={handleEnable2FA} disabled={saving}>
-                            {t("Generate authenticator secret", "إنشاء رمز المصادقة")}
-                          </button>
-                        ) : (
-                          <form onSubmit={handleVerify2FA} style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center" }}>
-                            <code style={{ background: "#e8e8ed", padding: "6px 10px", borderRadius: 8, wordBreak: "break-all", maxWidth: "100%" }}>{totpSecret}</code>
-                            <input
-                              type="text"
-                              className={styles.input}
-                              style={{ width: 140 }}
-                              placeholder="6-digit code"
-                              value={totpCode}
-                              onChange={(e) => setTotpCode(e.target.value)}
-                              required
-                            />
-                            <button type="submit" className={styles.btnPrimary} disabled={saving}>
-                              {t("Verify 2FA", "تفعيل")}
-                            </button>
-                          </form>
-                        )}
-                      </>
-                    )}
-                  </div>
+                  <TwoFactorSetupCard locale={locale} onVerified={() => setTwoFactorEnabled(true)} />
 
                   <div>
-                    <button type="button" className={styles.btnPrimary} onClick={() => setStep(5)}>
+                    <button type="button" className={styles.btnPrimary} onClick={() => goToStep(5)}>
                       {t("Review application", "مراجعة الطلب")}
                     </button>
                   </div>
@@ -611,15 +680,39 @@ export default function TeacherOnboardingWizardPage() {
               {step === 5 && (
                 <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
                   <h2 className={styles.categoryTitle}>{t("Step 5 — Review & submit", "الخطوة 5 — المراجعة والإرسال")}</h2>
-                  <p className={styles.metaText}>{`${t("Display name", "الاسم الظاهر")}: ${displayName} · ${country} · ${timezone}`}</p>
-                  <p className={styles.metaText}>{`${t("Subjects", "المواد")}: ${selectedSlugs.join(", ") || "None"}`}</p>
-                  <p className={styles.metaText}>{`${t("2FA status", "المصادقة الثنائية")}: ${twoFactorEnabled ? "Enabled" : "Required"}`}</p>
+                  <div className={styles.offerRow} style={{ flexWrap: "wrap", gap: 10 }}>
+                    <div>
+                      <strong>{t("Personal details", "المعلومات الشخصية")}</strong>
+                      <div className={styles.priceSub}>{`${displayName} · ${country} · ${timezone} · ${phoneContact}`}</div>
+                    </div>
+                    <button type="button" className={styles.btnSecondary} onClick={() => setStep(1)}>
+                      {t("Edit", "تعديل")}
+                    </button>
+                  </div>
+                  <div className={styles.offerRow} style={{ flexWrap: "wrap", gap: 10 }}>
+                    <div>
+                      <strong>{t("Teaching profile", "الملف التعليمي")}</strong>
+                      <div className={styles.priceSub}>{`${t("Subjects", "المواد")}: ${selectedSlugs.join(", ") || "None"} · ${t("Languages", "اللغات")}: ${spokenLanguages.join(", ")}`}</div>
+                    </div>
+                    <button type="button" className={styles.btnSecondary} onClick={() => setStep(2)}>
+                      {t("Edit", "تعديل")}
+                    </button>
+                  </div>
+                  <div className={styles.offerRow} style={{ flexWrap: "wrap", gap: 10 }}>
+                    <div>
+                      <strong>{t("Qualifications & security", "المؤهلات والأمان")}</strong>
+                      <div className={styles.priceSub}>{`${t("Credentials", "الشهادات")}: ${qualifications.length} · ${t("2FA", "المصادقة الثنائية")}: ${twoFactorEnabled ? t("Enabled", "مفعّلة") : t("Required", "مطلوبة")}`}</div>
+                    </div>
+                    <button type="button" className={styles.btnSecondary} onClick={() => setStep(4)}>
+                      {t("Edit", "تعديل")}
+                    </button>
+                  </div>
                   <label style={{ display: "flex", gap: 10, alignItems: "center", fontSize: 14 }}>
                     <input type="checkbox" checked={acceptTerms} onChange={(e) => setAcceptTerms(e.target.checked)} />
                     <span>
                       {t(
-                        "I confirm that my information is accurate, agree to the Link Learn provider terms and 8% platform commission, and understand that general teacher approval does not authorize teaching children.",
-                        "أقر بصحة بياناتي وأوافق على شروط مزودي لينك للتعلّم وعمولة 8%، وأتفهم أن الاعتماد العام لا يتيح تدريس الأطفال دون موافقة إضافية."
+                        "I confirm that my information is accurate, agree to the free-marketplace Link Learn provider terms (0% platform commission, direct student-teacher payments), and understand that general teacher approval does not authorize teaching children.",
+                        "أقر بصحة بياناتي وأوافق على شروط مزودي لينك للتعلّم في السوق المجاني (عمولة 0% ومدفوعات مباشرة بين الطالب والمعلم)، وأتفهم أن الاعتماد العام لا يتيح تدريس الأطفال دون موافقة إضافية."
                       )}
                     </span>
                   </label>
@@ -640,5 +733,13 @@ export default function TeacherOnboardingWizardPage() {
       </main>
       <SiteFooter />
     </div>
+  );
+}
+
+export default function TeacherOnboardingWizardPage() {
+  return (
+    <Suspense fallback={<div className={styles.page} />}>
+      <TeacherOnboardingWizardInner />
+    </Suspense>
   );
 }

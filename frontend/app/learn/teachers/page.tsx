@@ -18,6 +18,9 @@ import { useLanguage } from "@/components/LanguageProvider";
 import SiteFooter from "@/components/SiteFooter";
 import { ENABLE_LINK_LEARN } from "@/lib/feature-flags";
 import { withLocale } from "@/lib/i18n";
+import { buildCurrentPath, withReturnTo } from "@/lib/navigation";
+import { findCountryByValue, getAllCountries } from "@/lib/intl-data";
+import { INTERNATIONAL_LANGUAGES } from "@/lib/languages";
 import {
   LearnCategory,
   LearnTeacherSummary,
@@ -35,8 +38,7 @@ const FALLBACK_SUBJECTS: LearnCategory[] = [
   { id: 6, slug: "other-languages", name_en: "Other Languages", name_ar: "لغات أخرى", description_en: "", description_ar: "", image_path: "", sort_order: 6 },
 ];
 
-const LANGUAGE_OPTIONS = ["Arabic", "English", "Turkish", "Urdu", "French"];
-const COUNTRY_OPTIONS = ["Egypt", "Saudi Arabia", "United Kingdom", "Turkey", "United States"];
+const ALL_COUNTRIES = getAllCountries();
 
 function TeacherMarketplaceContent() {
   const router = useRouter();
@@ -382,6 +384,7 @@ function TeacherMarketplaceContent() {
               </div>
 
               {/* Spoken Language Popover */}
+              {/* Spoken Language Popover */}
               <div className={styles.dropdownWrap}>
                 <button
                   type="button"
@@ -393,26 +396,46 @@ function TeacherMarketplaceContent() {
                   <ChevronDown size={15} aria-hidden="true" />
                 </button>
                 {openMenu === "language" && (
-                  <div className={styles.dropdownPopover}>
+                  <div className={styles.dropdownPopover} style={{ maxHeight: 320, overflowY: "auto" }}>
                     <input
                       type="text"
                       className={styles.input}
                       value={language}
                       onChange={(e) => updateFilter({ language: e.target.value })}
-                      placeholder={t("Type language...", "اكتب اللغة...")}
+                      placeholder={t("Search 70+ languages...", "ابحث في أكثر من 70 لغة...")}
                       aria-label={t("Spoken language", "اللغة المحكية")}
                     />
-                    {LANGUAGE_OPTIONS.map((lang) => (
+                    {language ? (
                       <button
-                        key={lang}
                         type="button"
-                        className={`${styles.customSelectOption} ${language.toLowerCase() === lang.toLowerCase() ? styles.customSelectOptionActive : ""}`}
+                        className={styles.customSelectOption}
                         onClick={() => {
-                          updateFilter({ language: lang });
+                          updateFilter({ language: "" });
                           setOpenMenu(null);
                         }}
                       >
-                        {lang}
+                        {t("All languages", "جميع اللغات")}
+                      </button>
+                    ) : null}
+                    {INTERNATIONAL_LANGUAGES.filter((l) => {
+                      const q = language.trim().toLowerCase();
+                      if (!q) return true;
+                      return (
+                        l.en.toLowerCase().includes(q) ||
+                        l.ar.toLowerCase().includes(q) ||
+                        l.native.toLowerCase().includes(q)
+                      );
+                    }).map((lang) => (
+                      <button
+                        key={lang.code}
+                        type="button"
+                        className={`${styles.customSelectOption} ${language.toLowerCase() === lang.value.toLowerCase() ? styles.customSelectOptionActive : ""}`}
+                        onClick={() => {
+                          updateFilter({ language: lang.value });
+                          setOpenMenu(null);
+                        }}
+                      >
+                        {isArabic ? lang.ar : lang.en}
                       </button>
                     ))}
                   </div>
@@ -427,30 +450,62 @@ function TeacherMarketplaceContent() {
                   aria-expanded={openMenu === "country"}
                   onClick={() => setOpenMenu(openMenu === "country" ? null : "country")}
                 >
-                  <span>{country || t("Country", "البلد")}</span>
+                  <span>
+                    {country
+                      ? (() => {
+                          const found = findCountryByValue(country);
+                          return found ? `${found.flag} ${isArabic ? found.nameAr : found.nameEn}` : country;
+                        })()
+                      : t("Country", "البلد")}
+                  </span>
                   <ChevronDown size={15} aria-hidden="true" />
                 </button>
                 {openMenu === "country" && (
-                  <div className={styles.dropdownPopover}>
+                  <div className={styles.dropdownPopover} style={{ maxHeight: 320, overflowY: "auto" }}>
                     <input
                       type="text"
                       className={styles.input}
                       value={country}
                       onChange={(e) => updateFilter({ country: e.target.value })}
-                      placeholder={t("Type country...", "اكتب البلد...")}
+                      placeholder={t("Search 249 countries...", "ابحث في 249 دولة...")}
                       aria-label={t("Country", "البلد")}
                     />
-                    {COUNTRY_OPTIONS.map((c) => (
+                    {country ? (
                       <button
-                        key={c}
                         type="button"
-                        className={`${styles.customSelectOption} ${country.toLowerCase() === c.toLowerCase() ? styles.customSelectOptionActive : ""}`}
+                        className={styles.customSelectOption}
                         onClick={() => {
-                          updateFilter({ country: c });
+                          updateFilter({ country: "" });
                           setOpenMenu(null);
                         }}
                       >
-                        {c}
+                        {t("All countries", "جميع الدول")}
+                      </button>
+                    ) : null}
+                    {ALL_COUNTRIES.filter((c) => {
+                      const q = country.trim().toLowerCase();
+                      if (!q) return true;
+                      return (
+                        c.nameEn.toLowerCase().includes(q) ||
+                        c.nameAr.toLowerCase().includes(q) ||
+                        c.code.toLowerCase().includes(q) ||
+                        c.aliases.some((a) => a.toLowerCase().includes(q))
+                      );
+                    }).map((c) => (
+                      <button
+                        key={c.code}
+                        type="button"
+                        className={`${styles.customSelectOption} ${
+                          country.toLowerCase() === c.code.toLowerCase() || country.toLowerCase() === c.nameEn.toLowerCase()
+                            ? styles.customSelectOptionActive
+                            : ""
+                        }`}
+                        onClick={() => {
+                          updateFilter({ country: c.code });
+                          setOpenMenu(null);
+                        }}
+                      >
+                        {c.flag} {isArabic ? c.nameAr : c.nameEn}
                       </button>
                     ))}
                   </div>
@@ -815,7 +870,7 @@ function TeacherMarketplaceContent() {
                         </div>
                       </div>
 
-                      <Link href={`/learn/teachers/${teacher.id}`} className={styles.btnPrimary}>
+                      <Link href={withReturnTo(`/learn/teachers/${teacher.id}`, buildCurrentPath("/learn/teachers", searchParams))} className={styles.btnPrimary}>
                         {t("View profile", "عرض الملف")}
                       </Link>
                     </div>

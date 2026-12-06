@@ -25,9 +25,7 @@ class DisputeViewSet(viewsets.ModelViewSet):
 
         if user.is_staff or user.role == User.Role.ADMIN:
             return queryset
-        if user.role == User.Role.PROVIDER:
-            return queryset.filter(booking__provider__user=user)
-        return queryset.filter(booking__customer=user)
+        return (queryset.filter(booking__provider__user=user) | queryset.filter(booking__customer=user)).distinct()
 
     def perform_create(self, serializer):
         booking = serializer.validated_data["booking"]
@@ -105,6 +103,14 @@ class DisputeViewSet(viewsets.ModelViewSet):
 
         decision = serializer.validated_data["decision"]
         note = serializer.validated_data.get("note", "")
+
+        if booking.pricing_policy_version == "v3_free_direct" and decision in {
+            Dispute.AdminDecision.APPROVE_REFUND,
+            Dispute.AdminDecision.APPROVE_RELEASE,
+        }:
+            raise ValidationError(
+                "Direct-payment bookings do not have platform-held funds to refund or release. Use conduct/mediation resolution instead."
+            )
 
         if decision == Dispute.AdminDecision.APPROVE_REFUND:
             booking.escrow_status = Booking.EscrowStatus.REFUNDED

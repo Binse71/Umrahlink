@@ -268,6 +268,9 @@ def create_lesson_booking(
     if teacher.user_id == student.id:
         raise BookingValidationError("You cannot book your own lesson offer.")
 
+    if teacher.membership.status != "APPROVED":
+        raise BookingValidationError("This teacher's Link Learn membership is not active.")
+
     if teacher.application_status != "APPROVED" or not teacher.is_discoverable:
         raise BookingValidationError("This teacher is not currently accepting bookings.")
 
@@ -345,10 +348,19 @@ def create_lesson_booking(
                         "You have already used or reserved your one-time free trial with this teacher."
                     )
 
-            fee_rate = _get_platform_fee_rate()
+            from django.conf import settings as dj_settings
+
+            direct_mode = bool(getattr(dj_settings, "FREE_MARKETPLACE_DIRECT_PAYMENTS", True))
+            fee_rate = Decimal("0.00") if direct_mode else _get_platform_fee_rate()
             gross = Decimal("0.00") if offer.is_trial else _quantize_usd(Decimal(offer.price_usd))
-            platform_fee = _quantize_usd(gross * fee_rate) if gross > 0 else Decimal("0.00")
-            teacher_share = _quantize_usd(gross - platform_fee) if gross > 0 else Decimal("0.00")
+            platform_fee = Decimal("0.00") if direct_mode else (_quantize_usd(gross * fee_rate) if gross > 0 else Decimal("0.00"))
+            teacher_share = gross if direct_mode else (_quantize_usd(gross - platform_fee) if gross > 0 else Decimal("0.00"))
+            initial_payment_status = (
+                LearnPaymentStatus.NOT_REQUIRED
+                if offer.is_trial
+                else (LearnPaymentStatus.DIRECT_PAYMENT if direct_mode else LearnPaymentStatus.AWAITING_PAYMENT)
+            )
+            policy_version = "v3_free_direct" if direct_mode else "v2_8pct_provider_deducted"
 
             booking = LessonBooking.objects.create(
                 student=locked_student,
@@ -357,7 +369,8 @@ def create_lesson_booking(
                 category=offer.category,
                 booking_status=BookingStatus.REQUESTED,
                 delivery_status=DeliveryStatus.NOT_STARTED,
-                payment_status=LearnPaymentStatus.NOT_REQUIRED if offer.is_trial else LearnPaymentStatus.AWAITING_PAYMENT,
+                payment_status=initial_payment_status,
+                pricing_policy_version=policy_version,
                 settlement_status=SettlementStatus.NONE,
                 dispute_status=DisputeStatus.NONE,
                 start_utc=start_utc,
@@ -376,7 +389,7 @@ def create_lesson_booking(
                 platform_fee_rate=fee_rate,
                 platform_fee_usd=platform_fee,
                 teacher_share_usd=teacher_share,
-                processing_fee_model="NONE" if offer.is_trial else "MODEL_A",
+                processing_fee_model="NONE" if (offer.is_trial or direct_mode) else "MODEL_A",
                 idempotency_key=idempotency_key or None,
             )
 
@@ -472,13 +485,16 @@ def teacher_respond_booking(
             )
             return locked
 
-        # Accepting
-        if locked.is_trial or locked.package_purchase_id:
+        # Accepting: trials, package lessons, and v3_free_direct lessons confirm immediately
+        is_direct = locked.pricing_policy_version == "v3_free_direct"
+        if locked.is_trial or locked.package_purchase_id or is_direct:
             if locked.start_utc - timedelta(hours=PAYMENT_CUTOFF_HOURS) <= now:
                 raise BookingValidationError("Lesson start time is too close to confirm.")
             locked.booking_status = BookingStatus.CONFIRMED
             if locked.is_trial:
                 locked.payment_status = LearnPaymentStatus.NOT_REQUIRED
+            elif is_direct:
+                locked.payment_status = LearnPaymentStatus.DIRECT_PAYMENT
             locked.confirmed_at = now
             locked.save(update_fields=["booking_status", "payment_status", "confirmed_at", "updated_at"])
             _log_event(
@@ -487,17 +503,30 @@ def teacher_respond_booking(
                 actor_role="TEACHER",
                 from_booking_status=BookingStatus.REQUESTED,
                 to_booking_status=BookingStatus.CONFIRMED,
-                reason="Package lesson accepted and confirmed" if locked.package_purchase_id else "Free trial accepted and confirmed",
+                reason=(
+                    "Package lesson accepted and confirmed"
+                    if locked.package_purchase_id
+                    else ("Free trial accepted and confirmed" if locked.is_trial else "Lesson accepted and confirmed (direct payment)")
+                ),
             )
             notify_division_event(
                 user=locked.student,
                 division="LEARN",
                 event_category="BOOKING_CONFIRMED",
                 title="Lesson confirmed",
-                body=f"Your lesson ({locked.offer_title_snapshot}) is confirmed.",
+                body=(
+                    f"Your lesson ({locked.offer_title_snapshot}) is confirmed. Arrange payment directly with your teacher."
+                    if is_direct and not locked.is_trial and not locked.package_purchase_id
+                    else f"Your lesson ({locked.offer_title_snapshot}) is confirmed."
+                ),
                 actor=teacher_user,
                 extra_metadata={"booking_id": locked.id},
             )
+            try:
+                from .meet_service import provision_google_calendar_meet
+                provision_google_calendar_meet(booking=locked, teacher_user=teacher_user)
+            except Exception:
+                pass
             return locked
 
         # Paid booking: transition to ACCEPTED_AWAITING_PAYMENT
@@ -646,6 +675,10 @@ def cancel_lesson_booking(
                 "refund_amount_usd": str(refund_calc["refund_amount_usd"]),
             },
         )
+
+    from .meet_service import cancel_google_calendar_event
+
+    cancel_google_calendar_event(booking=locked)
 
     other_user = locked.teacher.user if actor_role == "STUDENT" else locked.student
     notify_division_event(
@@ -840,6 +873,9 @@ def respond_lesson_reschedule(
                     "updated_at",
                 ]
             )
+            from .meet_service import update_google_calendar_event
+
+            update_google_calendar_event(booking=locked_booking)
 
             locked_req.status = RescheduleStatus.ACCEPTED
             locked_req.responded_by = actor
@@ -941,7 +977,11 @@ def confirm_lesson_completion(
         locked.completed_at = now
         locked.dispute_window_ends_at = now + timedelta(hours=DISPUTE_WINDOW_HOURS)
         locked.settlement_eligible_at = anchor + timedelta(hours=SETTLEMENT_HOLD_HOURS)
-        if locked.payment_status == LearnPaymentStatus.PAID and locked.gross_amount_usd > Decimal("0.00"):
+        if (
+            locked.pricing_policy_version != "v3_free_direct"
+            and locked.payment_status == LearnPaymentStatus.PAID
+            and locked.gross_amount_usd > Decimal("0.00")
+        ):
             locked.settlement_status = SettlementStatus.HELD
         locked.save()
 

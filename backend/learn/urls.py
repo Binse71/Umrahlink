@@ -13,6 +13,16 @@ from .booking_views import (
     TeacherBookingListView,
     TeacherBookingRespondView,
 )
+from .learning_views import (
+    BookingNoteListCreateView,
+    HomeworkListCreateView,
+    HomeworkReviewView,
+    HomeworkSubmitView,
+    LearningGoalDetailView,
+    LearningGoalListCreateView,
+    LearningResourceListCreateView,
+    StudentWorkspaceView,
+)
 from .meet_views import (
     BookingClassroomView,
     BookingMeetLinkView,
@@ -25,6 +35,8 @@ from .package_views import (
     PackageCancelView,
     PackageDetailView,
     StudentPackageListCreateView,
+    TeacherPackageActivateView,
+    TeacherPackageListView,
 )
 from .payment_views import (
     BookingCheckoutView,
@@ -88,12 +100,22 @@ urlpatterns = [
     path("packages/<int:pk>/", PackageDetailView.as_view(), name="learn-package-detail"),
     path("packages/<int:pk>/book/", PackageBookLessonView.as_view(), name="learn-package-book"),
     path("packages/<int:pk>/cancel/", PackageCancelView.as_view(), name="learn-package-cancel"),
+    path("packages/<int:pk>/activate/", TeacherPackageActivateView.as_view(), name="learn-package-activate"),
+    path("teacher/packages/", TeacherPackageListView.as_view(), name="learn-teacher-packages"),
     path("bookings/<int:pk>/checkout/", BookingCheckoutView.as_view(), name="learn-booking-checkout"),
     path("bookings/<int:pk>/dispute/", BookingDisputeCreateView.as_view(), name="learn-booking-dispute"),
     path("bookings/<int:pk>/meet-link/", BookingMeetLinkView.as_view(), name="learn-booking-meet-link"),
     path("bookings/<int:pk>/classroom/", BookingClassroomView.as_view(), name="learn-booking-classroom"),
     path("bookings/<int:pk>/review/", BookingReviewCreateView.as_view(), name="learn-booking-review"),
     path("bookings/<int:pk>/messages/", BookingMessageListCreateView.as_view(), name="learn-booking-messages"),
+    path("bookings/<int:pk>/notes/", BookingNoteListCreateView.as_view(), name="learn-booking-notes"),
+    path("student/workspace/", StudentWorkspaceView.as_view(), name="learn-student-workspace"),
+    path("goals/", LearningGoalListCreateView.as_view(), name="learn-goals"),
+    path("goals/<int:pk>/", LearningGoalDetailView.as_view(), name="learn-goal-detail"),
+    path("homework/", HomeworkListCreateView.as_view(), name="learn-homework"),
+    path("homework/<int:pk>/submit/", HomeworkSubmitView.as_view(), name="learn-homework-submit"),
+    path("homework/<int:pk>/review/", HomeworkReviewView.as_view(), name="learn-homework-review"),
+    path("resources/", LearningResourceListCreateView.as_view(), name="learn-resources"),
     path("learners/", LearnerProfileListCreateView.as_view(), name="learn-learners"),
     path("learners/<int:pk>/", LearnerProfileDetailView.as_view(), name="learn-learner-detail"),
     path("teachers/<int:pk>/reviews/", PublicTeacherReviewsView.as_view(), name="learn-teacher-reviews"),

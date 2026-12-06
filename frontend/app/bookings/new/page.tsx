@@ -5,10 +5,12 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { FormEvent, Suspense, useEffect, useMemo, useState } from "react";
 
 import AppTopNav from "@/components/AppTopNav";
+import { DirectPaymentNotice } from "@/components/DirectPaymentNotice";
 import { useLanguage } from "@/components/LanguageProvider";
 import { ProviderAvailability, Service, createBooking, getErrorMessage, getMe, getService, listAvailability } from "@/lib/api";
-import { getAuthToken, setStoredUser } from "@/lib/auth-client";
+import { buildSignInUrl, getAuthToken, setStoredUser } from "@/lib/auth-client";
 import { withLocale } from "@/lib/i18n";
+import { resolveReturnPath } from "@/lib/navigation";
 
 const UMRAH_BADAL_REASON_OPTIONS = [
   { value: "SICK", en: "Sick", ar: "مريض" },
@@ -85,7 +87,7 @@ function NewBookingPageContent() {
 
         const token = getAuthToken();
         if (!token) {
-          router.replace("/signin");
+          router.replace(buildSignInUrl());
           return;
         }
 
@@ -95,8 +97,8 @@ function NewBookingPageContent() {
         }
 
         setStoredUser(me);
-        if (me.role !== "CUSTOMER") {
-          throw new Error(withLocale(locale, "Only customer accounts can create bookings.", "فقط حسابات العملاء يمكنها إنشاء الحجوزات."));
+        if (me.is_staff || me.role === "ADMIN") {
+          throw new Error(withLocale(locale, "Staff accounts cannot create customer bookings.", "لا يمكن لحسابات الإدارة إنشاء حجوزات العملاء."));
         }
 
         const today = new Date();
@@ -449,22 +451,19 @@ function NewBookingPageContent() {
                 <button className="btn btn-primary" type="submit" disabled={saving}>
                   {saving ? t("Creating booking...", "جاري إنشاء الحجز...") : t("Create Booking", "إنشاء الحجز")}
                 </button>
-                <Link href="/marketplace" className="btn btn-ghost">
-                  {t("Back to Marketplace", "العودة إلى السوق")}
+                <Link
+                  href={resolveReturnPath(
+                    searchParams,
+                    service ? `/services/${service.id}` : "/marketplace",
+                    "/marketplace",
+                    "/bookings/new"
+                  )}
+                  className="btn btn-ghost"
+                >
+                  {service ? t("Back to Service", "العودة إلى الخدمة") : t("Back to Marketplace", "العودة إلى السوق")}
                 </Link>
               </div>
-              <p className="page-sub mini">
-                {t(
-                  "You pay the provider's service price (plus any applicable processing fee disclosed at checkout).",
-                  "تدفع سعر الخدمة المحدد من المزود (مضافاً إليه أي رسوم معالجة مطبقة ومفصح عنها عند الدفع)."
-                )}
-              </p>
-              <p className="page-sub mini">
-                {t(
-                  "If you pay and the provider does not accept within 24 hours, booking auto-cancels and refund is processed automatically.",
-                  "إذا دفعت ولم يقبل المزود خلال 24 ساعة، يتم إلغاء الحجز تلقائياً ومعالجة الاسترداد تلقائياً."
-                )}
-              </p>
+              <DirectPaymentNotice locale={locale} />
             </form>
           </section>
         ) : null}

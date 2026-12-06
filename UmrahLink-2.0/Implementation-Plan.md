@@ -33,3 +33,12 @@ Stripe Connect eligibility & payout countries, regional processing-fee pass-thro
 - **Phase 5.4 — Student & Family Experience:** Student dashboard (`/dashboard/learn/student`), upcoming/completed lessons, homework, teacher-defined goals, progress tracking, protected materials (`PrivateDocument` signed URLs), package tracking, parent-managed `ChildProfile`, parent-supervised communications, child-screening status, verified reviews.
 - **Phase 5.5 — Integration Testing:** End-to-end teacher, student, parent workflows, payment reconciliation, booking concurrency, child safeguarding, responsive & Arabic RTL QA, and Umrah regression suite.
 - **Unresolved Business Policies Requiring Owner Approval:** (1) Unused/expired package refund & proration policy, (2) Lesson completion dispute window & no-show rules, (3) Free trial booking frequency/abuse limits, (4) Child safeguarding screening criteria & parent consent retention rules.
+
+
+---
+## Phase 10.2A Addendum — Implementation & Testing Plan
+Completed Phase 10.2A replaces exclusive role checks with capability/membership authorization, adds unified registration, `/become-provider`, mode switcher, self-transaction guards, and verifies both PostgreSQL 16 and PostgreSQL 17 test compatibility.
+
+
+## Phase 11 Update
+- Executed strategic pivot to 0% commission direct-payment marketplace (`v3_free_direct`) + isolated `PlatformContribution` (`/support-us`), preserving legacy `v1`/`v2` financial records.

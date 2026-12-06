@@ -2,12 +2,22 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { FormEvent, useEffect, useMemo, useState } from "react";
+import { CheckCircle2, ChevronRight, Circle } from "lucide-react";
+import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 
 import AppTopNav from "@/components/AppTopNav";
+import { LanguageMultiSelector } from "@/components/intl/LanguageMultiSelector";
 import { useLanguage } from "@/components/LanguageProvider";
 import {
+  EmptyStateBox,
+  MembershipStatusBadge,
+  WorkspaceHeader,
+  WorkspaceTabs,
+} from "@/components/workspace/WorkspacePrimitives";
+import ws from "@/components/workspace/workspace.module.css";
+import {
   AdminProviderProfile,
+  Booking,
   CityScope,
   ProviderAvailability,
   Service,
@@ -16,319 +26,169 @@ import {
   createService,
   deleteAvailability,
   deleteService,
+  fetchProviderOverview,
   getErrorMessage,
   getMe,
   getMyProviderProfile,
   listAvailability,
+  listMyBookings,
   listServices,
-  logout,
   updateAvailability,
   updateMyProviderProfile,
-  updateService
+  updateService,
 } from "@/lib/api";
-import { clearAuth, getAuthToken, setStoredUser } from "@/lib/auth-client";
+import { getAuthToken, setStoredUser } from "@/lib/auth-client";
 import { withLocale } from "@/lib/i18n";
 import { INTERNATIONAL_LANGUAGES } from "@/lib/languages";
 import { ZIYARAH_PLACES_BY_CITY } from "@/lib/ziyarah-places";
 
+type UmrahTab = "overview" | "services" | "availability" | "bookings" | "profile";
+
 const SERVICE_TYPE_OPTIONS: ServiceType[] = ["UMRAH_BADAL", "ZIYARAH_GUIDE", "UMRAH_ASSISTANT"];
 const CITY_SCOPE_OPTIONS: CityScope[] = ["MAKKAH", "MADINAH"];
 const PROVIDER_LOCATION_OPTIONS = ["Makkah", "Madinah"] as const;
-type ProviderLocation = (typeof PROVIDER_LOCATION_OPTIONS)[number];
-type ProviderBioOption = "GUIDED_SUPPORT" | "FAMILY_SUPPORT" | "RELIABLE_SERVICE" | "PLATFORM_UPDATES";
-type ProviderCredentialOption =
-  | "UMRAH_BADAL_SUPPORT"
-  | "ZIYARAH_GUIDE_SUPPORT"
-  | "ELDERLY_FAMILY_SUPPORT"
-  | "MULTILINGUAL_ASSISTANCE"
-  | "ON_TIME_UPDATES";
 
-const PROVIDER_BIO_CHOICES: ReadonlyArray<{ key: ProviderBioOption; text: string; en: string; ar: string }> = [
-  {
-    key: "GUIDED_SUPPORT",
-    text: "Guided step-by-step Umrah support.",
-    en: "Guided step-by-step Umrah support",
-    ar: "دعم العمرة خطوة بخطوة",
-  },
-  {
-    key: "FAMILY_SUPPORT",
-    text: "Comfortable assisting families and elderly pilgrims.",
-    en: "Comfortable assisting families and elderly pilgrims",
-    ar: "القدرة على مساعدة العائلات وكبار السن",
-  },
-  {
-    key: "RELIABLE_SERVICE",
-    text: "Committed to respectful and reliable service.",
-    en: "Committed to respectful and reliable service",
-    ar: "ملتزم بخدمة موثوقة ومحترمة",
-  },
-  {
-    key: "PLATFORM_UPDATES",
-    text: "Provides clear updates through Umrah Link.",
-    en: "Provides clear updates through Umrah Link",
-    ar: "يقدم تحديثات واضحة عبر عمرة لينك",
-  },
-];
-
-const PROVIDER_CREDENTIAL_CHOICES: ReadonlyArray<{ key: ProviderCredentialOption; en: string; ar: string }> = [
-  {
-    key: "UMRAH_BADAL_SUPPORT",
-    en: "Umrah Badal support",
-    ar: "دعم عمرة البدل",
-  },
-  {
-    key: "ZIYARAH_GUIDE_SUPPORT",
-    en: "Ziyarah guide support",
-    ar: "دعم الإرشاد في الزيارة",
-  },
-  {
-    key: "ELDERLY_FAMILY_SUPPORT",
-    en: "Elderly and family support",
-    ar: "دعم كبار السن والعائلات",
-  },
-  {
-    key: "MULTILINGUAL_ASSISTANCE",
-    en: "Multilingual assistance",
-    ar: "مساندة بعدة لغات",
-  },
-  {
-    key: "ON_TIME_UPDATES",
-    en: "On-time status updates",
-    ar: "تحديثات منتظمة في الوقت المناسب",
-  },
-];
-
-function pretty(value: string) {
-  return value.replaceAll("_", " ");
-}
-
-const AUTO_SERVICE_TITLE_BY_TYPE: Partial<Record<ServiceType, string>> = {
-  UMRAH_BADAL: "Umrah Badal",
-  UMRAH_ASSISTANT: "Umrah Assistant",
+const SERVICE_TITLES: Record<ServiceType, { en: string; ar: string }> = {
+  UMRAH_BADAL: { en: "Umrah Badal", ar: "عمرة البدل" },
+  ZIYARAH_GUIDE: { en: "Ziyarah Guide", ar: "إرشاد الزيارة" },
+  UMRAH_ASSISTANT: { en: "Umrah Assistant", ar: "مساعد العمرة" },
 };
 
-function resolveProviderLocation(value: string) {
-  const normalized = value.trim().toLowerCase();
-  if (normalized === "madinah" || normalized === "madina" || normalized === "medina") {
-    return "Madinah" as ProviderLocation;
-  }
-  return "Makkah" as ProviderLocation;
-}
-
-function buildProviderBio(selectedOptions: ProviderBioOption[]) {
-  return PROVIDER_BIO_CHOICES
-    .filter((option) => selectedOptions.includes(option.key))
-    .map((option) => option.text)
-    .join("\n");
-}
-
-function parseBioSelections(value: string) {
-  return PROVIDER_BIO_CHOICES
-    .filter((option) => value.includes(option.text))
-    .map((option) => option.key);
-}
-
-function parseCredentialSelections(value: string) {
-  const allowed = new Set(PROVIDER_CREDENTIAL_CHOICES.map((option) => option.key));
-  const values = value
-    .split(",")
-    .map((item) => item.trim())
-    .filter((item) => allowed.has(item as ProviderCredentialOption)) as ProviderCredentialOption[];
-  return Array.from(new Set(values));
-}
-
-export default function ProviderManagePage() {
+export default function UmrahProviderWorkspacePage() {
   const router = useRouter();
   const { locale } = useLanguage();
-  const t = (enText: string, arText: string) => withLocale(locale, enText, arText);
+  const t = useCallback((en: string, ar: string) => withLocale(locale, en, ar), [locale]);
 
+  const [tab, setTab] = useState<UmrahTab>("overview");
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const [membershipStatus, setMembershipStatus] = useState<string>("NOT_APPLIED");
+  const [earningsUsd, setEarningsUsd] = useState("0.00");
   const [profile, setProfile] = useState<AdminProviderProfile | null>(null);
   const [services, setServices] = useState<Service[]>([]);
-  const [availabilitySlots, setAvailabilitySlots] = useState<ProviderAvailability[]>([]);
-  const [servicePrices, setServicePrices] = useState<Record<number, string>>({});
+  const [slots, setSlots] = useState<ProviderAvailability[]>([]);
+  const [bookings, setBookings] = useState<Booking[]>([]);
 
+  // Profile form state
   const [professionalName, setProfessionalName] = useState("");
-  const [serviceLocation, setServiceLocation] = useState<ProviderLocation>("Makkah");
-  const [bioOptions, setBioOptions] = useState<ProviderBioOption[]>([]);
-  const [yearsExperience, setYearsExperience] = useState("0");
-  const [credentialOptions, setCredentialOptions] = useState<ProviderCredentialOption[]>([]);
-  const [profilePhotoFile, setProfilePhotoFile] = useState<File | null>(null);
-  const [removeProfilePhoto, setRemoveProfilePhoto] = useState(false);
-  const [acceptingBookings, setAcceptingBookings] = useState(false);
-  const [supportedLanguages, setSupportedLanguages] = useState<string[]>([]);
-
-  const [serviceType, setServiceType] = useState<ServiceType>("UMRAH_BADAL");
-  const [serviceTitle, setServiceTitle] = useState("");
-  const [serviceDescription, setServiceDescription] = useState("");
-  const [serviceCityScope, setServiceCityScope] = useState<CityScope>("MAKKAH");
-  const [ziyarahPlaces, setZiyarahPlaces] = useState<string[]>([]);
-  const [serviceLanguages, setServiceLanguages] = useState<string[]>([]);
-  const [servicePrice, setServicePrice] = useState("250");
-
-  const [slotServiceType, setSlotServiceType] = useState<ServiceType>("UMRAH_BADAL");
-  const [slotCityScope, setSlotCityScope] = useState<CityScope>("MAKKAH");
-  const [slotLanguages, setSlotLanguages] = useState<string[]>([]);
-  const [slotStartAt, setSlotStartAt] = useState("");
-  const [slotEndAt, setSlotEndAt] = useState("");
-
-  const [loading, setLoading] = useState(true);
+  const [bio, setBio] = useState("");
+  const [selectedLocations, setSelectedLocations] = useState<string[]>(["Makkah"]);
+  const [selectedLanguages, setSelectedLanguages] = useState<string[]>(["Arabic", "English"]);
+  const [langSearch, setLangSearch] = useState("");
+  const [isAcceptingBookings, setIsAcceptingBookings] = useState(true);
   const [savingProfile, setSavingProfile] = useState(false);
-  const [savingService, setSavingService] = useState(false);
-  const [savingSlot, setSavingSlot] = useState(false);
-  const [actionLoading, setActionLoading] = useState<string | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
 
-  function toggleSelection<T extends string>(list: T[], setList: (next: T[]) => void, value: T, checked: boolean) {
-    if (checked) {
-      if (list.includes(value)) {
-        return;
-      }
-      setList([...list, value]);
+  // Service creation state
+  const [serviceType, setServiceType] = useState<ServiceType>("UMRAH_BADAL");
+  const [cityScope, setCityScope] = useState<CityScope>("MAKKAH");
+  const [priceAmount, setPriceAmount] = useState("150");
+  const [durationHours, setDurationHours] = useState("4");
+  const [ziyarahPlaces, setZiyarahPlaces] = useState<string[]>([]);
+  const [creatingService, setCreatingService] = useState(false);
+  const [editingPriceId, setEditingPriceId] = useState<number | null>(null);
+  const [editingPriceVal, setEditingPriceVal] = useState("");
+
+  // Availability creation state
+  const [slotType, setSlotType] = useState<ServiceType>("UMRAH_BADAL");
+  const [slotStart, setSlotStart] = useState("");
+  const [slotEnd, setSlotEnd] = useState("");
+  const [creatingSlot, setCreatingSlot] = useState(false);
+
+  const loadData = useCallback(async () => {
+    const token = getAuthToken();
+    if (!token) {
+      router.replace("/signin?next=/dashboard/provider/manage");
       return;
     }
-    setList(list.filter((item) => item !== value));
-  }
-
-  const profileLanguageOptions = useMemo(
-    () =>
-      (supportedLanguages || []).map((value) => {
-        const known = INTERNATIONAL_LANGUAGES.find((item) => item.value === value);
-        return {
-          value,
-          en: known?.en || value,
-          ar: known?.ar || value,
-        };
-      }),
-    [supportedLanguages]
-  );
-  const ziyarahPlaceOptions = useMemo(() => ZIYARAH_PLACES_BY_CITY[serviceCityScope] || [], [serviceCityScope]);
-
-  useEffect(() => {
-    const autoTitle = AUTO_SERVICE_TITLE_BY_TYPE[serviceType];
-    if (autoTitle) {
-      setServiceTitle(autoTitle);
-      return;
-    }
-    setServiceTitle((previous) => (Object.values(AUTO_SERVICE_TITLE_BY_TYPE).includes(previous) ? "" : previous));
-  }, [serviceType]);
-
-  const isAutoServiceTitle = Boolean(AUTO_SERVICE_TITLE_BY_TYPE[serviceType]);
-  const resolvedServiceTitle = AUTO_SERVICE_TITLE_BY_TYPE[serviceType] || serviceTitle;
-
-  useEffect(() => {
-    if (serviceType !== "ZIYARAH_GUIDE") {
-      if (ziyarahPlaces.length > 0) {
-        setZiyarahPlaces([]);
-      }
-      return;
-    }
-    const allowed = new Set(ziyarahPlaceOptions);
-    const filtered = ziyarahPlaces.filter((place) => allowed.has(place));
-    if (filtered.length !== ziyarahPlaces.length) {
-      setZiyarahPlaces(filtered);
-    }
-  }, [serviceType, serviceCityScope, ziyarahPlaceOptions, ziyarahPlaces]);
-
-  async function loadData() {
     setLoading(true);
     setError(null);
-
     try {
-      const token = getAuthToken();
-      if (!token) {
-        router.replace("/signin");
-        return;
-      }
-
-      const [me, profileResponse, serviceResponse, availabilityResponse] = await Promise.all([
-        getMe(token),
-        getMyProviderProfile(token),
-        listServices({ mine: 1 }, token),
-        listAvailability({ mine: 1 }, token)
-      ]);
-
-      if (me.role !== "PROVIDER") {
-        router.replace("/dashboard");
-        return;
-      }
-
+      const me = await getMe(token);
       setStoredUser(me);
-      setProfile(profileResponse);
-      setServices(serviceResponse.results);
-      setAvailabilitySlots(availabilityResponse.results);
+      if (me.is_staff || me.role === "ADMIN") {
+        router.replace("/staff-portal");
+        return;
+      }
+      const overview = await fetchProviderOverview(token);
+      setMembershipStatus(overview.memberships?.UMRAH || "NOT_APPLIED");
+      const umrahBal = overview.balances?.UMRAH;
+      if (umrahBal) {
+        const total =
+          Number(umrahBal.available || 0) +
+          Number(umrahBal.pending || 0) +
+          Number(umrahBal.reserved || 0) +
+          Number(umrahBal.paid || 0);
+        setEarningsUsd(total.toFixed(2));
+      }
 
-      setProfessionalName(profileResponse.professional_name || "");
-      setServiceLocation(resolveProviderLocation(profileResponse.base_locations[0] || profileResponse.city || "Makkah"));
-      setBioOptions(parseBioSelections(profileResponse.bio || ""));
-      setYearsExperience(String(profileResponse.years_experience ?? 0));
-      setCredentialOptions(parseCredentialSelections(profileResponse.credentials_summary || ""));
-      setAcceptingBookings(profileResponse.is_accepting_bookings);
-      setSupportedLanguages(profileResponse.supported_languages || []);
-      setProfilePhotoFile(null);
-      setRemoveProfilePhoto(false);
-
-      setServicePrices(
-        Object.fromEntries(serviceResponse.results.map((serviceItem) => [serviceItem.id, String(serviceItem.price_amount)]))
-      );
+      try {
+        const [prof, svcRes, slotRes, bRes] = await Promise.all([
+          getMyProviderProfile(token),
+          listServices({ mine: 1 }, token),
+          listAvailability({ mine: 1 }, token),
+          listMyBookings(token),
+        ]);
+        setProfile(prof);
+        setProfessionalName(prof.professional_name || "");
+        setBio(prof.bio || "");
+        setSelectedLocations(
+          Array.isArray(prof.base_locations) && prof.base_locations.length > 0
+            ? prof.base_locations
+            : [prof.city || "Makkah"]
+        );
+        setSelectedLanguages(
+          Array.isArray(prof.supported_languages) && prof.supported_languages.length > 0 ? prof.supported_languages : ["Arabic", "English"]
+        );
+        setIsAcceptingBookings(Boolean(prof.is_accepting_bookings));
+        setServices(svcRes.results || []);
+        setSlots(slotRes.results || []);
+        setBookings((bRes.results || []).filter((b) => b.provider === prof.id));
+      } catch {
+        setProfile(null);
+      }
     } catch (err) {
       setError(getErrorMessage(err));
     } finally {
       setLoading(false);
     }
-  }
+  }, [router]);
 
   useEffect(() => {
     void loadData();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [loadData]);
 
-  async function handleSignOut() {
-    try {
-      const token = getAuthToken();
-      if (token) {
-        await logout(token);
-      }
-    } finally {
-      clearAuth();
-      router.replace("/signin");
-    }
-  }
+  const filteredLanguages = useMemo(() => {
+    const q = langSearch.trim().toLowerCase();
+    if (!q) return INTERNATIONAL_LANGUAGES.slice(0, 18);
+    return INTERNATIONAL_LANGUAGES.filter(
+      (l) => l.en.toLowerCase().includes(q) || l.ar.toLowerCase().includes(q) || l.value.toLowerCase().includes(q)
+    ).slice(0, 18);
+  }, [langSearch]);
 
-  async function handleSaveProfile(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  const publishedCount = services.filter((s) => s.is_active).length;
+  const upcomingBookingsCount = bookings.filter((b) => ["REQUESTED", "ACCEPTED", "IN_PROGRESS"].includes(b.status)).length;
+  const completedBookingsCount = bookings.filter((b) => b.status === "COMPLETED").length;
+
+  async function handleSaveProfile(e: FormEvent) {
+    e.preventDefault();
+    const token = getAuthToken();
+    if (!token) return;
     setSavingProfile(true);
     setError(null);
-    setMessage(null);
-
+    setNotice(null);
     try {
-      const token = getAuthToken();
-      if (!token) {
-        throw new Error(t("Please sign in first.", "يرجى تسجيل الدخول أولاً."));
-      }
-      if (bioOptions.length === 0) {
-        throw new Error(t("Select at least one bio option.", "اختر خياراً واحداً على الأقل للنبذة."));
-      }
-      if (credentialOptions.length === 0) {
-        throw new Error(t("Select at least one credential option.", "اختر خياراً واحداً على الأقل للمؤهلات."));
-      }
-      const parsedYears = Number.parseInt(yearsExperience, 10);
       const updated = await updateMyProviderProfile(token, {
-        professional_name: professionalName,
-        bio: buildProviderBio(bioOptions),
-        city: serviceLocation,
-        base_locations: [serviceLocation],
-        supported_languages: supportedLanguages,
-        years_experience: Number.isNaN(parsedYears) ? 0 : parsedYears,
-        credentials_summary: credentialOptions.join(","),
-        is_accepting_bookings: acceptingBookings,
-        profile_photo: profilePhotoFile,
-        remove_profile_photo: removeProfilePhoto || undefined
+        professional_name: professionalName.trim(),
+        bio: bio.trim(),
+        base_locations: selectedLocations,
+        city: selectedLocations[0] || "Makkah",
+        supported_languages: selectedLanguages,
+        is_accepting_bookings: isAcceptingBookings,
       });
       setProfile(updated);
-      setProfilePhotoFile(null);
-      setRemoveProfilePhoto(false);
-      setMessage(t("Profile updated successfully.", "تم تحديث الملف بنجاح."));
+      setNotice(t("Profile saved", "تم حفظ الملف الشخصي"));
     } catch (err) {
       setError(getErrorMessage(err));
     } finally {
@@ -336,661 +196,577 @@ export default function ProviderManagePage() {
     }
   }
 
-  async function handleCreateService(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setSavingService(true);
+  async function handleCreateService(e: FormEvent) {
+    e.preventDefault();
+    const token = getAuthToken();
+    if (!token) return;
+    setCreatingService(true);
     setError(null);
-    setMessage(null);
-
+    setNotice(null);
     try {
-      const token = getAuthToken();
-      if (!token) {
-        throw new Error(t("Please sign in first.", "يرجى تسجيل الدخول أولاً."));
-      }
-      const parsedPrice = Number.parseFloat(servicePrice);
-      if (Number.isNaN(parsedPrice) || parsedPrice <= 0) {
-        throw new Error(t("Enter a valid USD price.", "أدخل سعراً صحيحاً بالدولار الأمريكي."));
-      }
-      if (profileLanguageOptions.length === 0) {
-        throw new Error(
-          t(
-            "Please set your supported languages in profile first.",
-            "يرجى تحديد اللغات المدعومة في الملف الشخصي أولاً."
-          )
-        );
-      }
-      if (serviceLanguages.length === 0) {
-        throw new Error(
-          t(
-            "Choose at least one service language from your profile languages.",
-            "اختر لغة خدمة واحدة على الأقل من لغات ملفك الشخصي."
-          )
-        );
-      }
-      if (serviceType === "ZIYARAH_GUIDE" && ziyarahPlaces.length === 0) {
-        throw new Error(
-          t(
-            "Choose at least one Ziyarah place for this listing.",
-            "اختر موقع زيارة واحداً على الأقل لهذه الخدمة."
-          )
-        );
-      }
-      if (/(https?:\/\/|www\.)/i.test(serviceDescription) || /\d/.test(serviceDescription)) {
-        throw new Error(
-          t(
-            "Description must be normal text only (no links or numbers).",
-            "الوصف يجب أن يكون نصاً عادياً فقط (بدون روابط أو أرقام)."
-          )
-        );
-      }
-
       await createService(token, {
         service_type: serviceType,
-        title: AUTO_SERVICE_TITLE_BY_TYPE[serviceType] || serviceTitle,
-        description: serviceDescription,
-        city_scope: serviceCityScope,
+        city_scope: cityScope,
+        title: SERVICE_TITLES[serviceType].en,
+        description: `${SERVICE_TITLES[serviceType].en} in ${cityScope === "MAKKAH" ? "Makkah" : "Madinah"}`,
         ziyarah_places: serviceType === "ZIYARAH_GUIDE" ? ziyarahPlaces : [],
-        languages: serviceLanguages,
-        price_amount: parsedPrice,
+        languages: selectedLanguages,
+        price_amount: Number(priceAmount),
         currency: "USD",
-        is_active: true
+        duration_hours: Number(durationHours),
+        is_active: true,
       });
-
-      setServiceTitle("");
-      setServiceDescription("");
-      setServicePrice("250");
-      setServiceLanguages([]);
-      setZiyarahPlaces([]);
-      setMessage(t("Service created.", "تم إنشاء الخدمة."));
+      setNotice(t("Service created", "تم إنشاء الخدمة"));
       await loadData();
     } catch (err) {
       setError(getErrorMessage(err));
     } finally {
-      setSavingService(false);
+      setCreatingService(false);
     }
   }
 
-  async function handleUpdateServicePrice(serviceId: number) {
-    setActionLoading(`service-price-${serviceId}`);
-    setError(null);
-    setMessage(null);
-
+  async function handleToggleService(svc: Service) {
+    const token = getAuthToken();
+    if (!token) return;
     try {
-      const token = getAuthToken();
-      if (!token) {
-        throw new Error(t("Please sign in first.", "يرجى تسجيل الدخول أولاً."));
-      }
-      const parsedPrice = Number.parseFloat(servicePrices[serviceId] ?? "");
-      if (Number.isNaN(parsedPrice) || parsedPrice <= 0) {
-        throw new Error(t("Enter a valid USD price.", "أدخل سعراً صحيحاً بالدولار الأمريكي."));
-      }
-      await updateService(token, serviceId, { price_amount: parsedPrice, currency: "USD" });
-      setMessage(t("Service price updated.", "تم تحديث سعر الخدمة."));
+      await updateService(token, svc.id, { is_active: !svc.is_active });
       await loadData();
     } catch (err) {
       setError(getErrorMessage(err));
-    } finally {
-      setActionLoading(null);
     }
   }
 
-  async function handleToggleService(service: Service) {
-    setActionLoading(`service-toggle-${service.id}`);
-    setError(null);
-    setMessage(null);
-
+  async function handleSaveServicePrice(svcId: number) {
+    const token = getAuthToken();
+    if (!token) return;
     try {
-      const token = getAuthToken();
-      if (!token) {
-        throw new Error(t("Please sign in first.", "يرجى تسجيل الدخول أولاً."));
-      }
-      await updateService(token, service.id, { is_active: !service.is_active });
-      setMessage(service.is_active ? t("Service deactivated.", "تم إيقاف الخدمة.") : t("Service activated.", "تم تفعيل الخدمة."));
+      await updateService(token, svcId, { price_amount: Number(editingPriceVal), currency: "USD" });
+      setEditingPriceId(null);
       await loadData();
     } catch (err) {
       setError(getErrorMessage(err));
-    } finally {
-      setActionLoading(null);
     }
   }
 
-  async function handleDeleteService(serviceId: number) {
-    if (!window.confirm(t("Delete this service permanently?", "حذف هذه الخدمة نهائياً؟"))) {
-      return;
-    }
-    setActionLoading(`service-delete-${serviceId}`);
-    setError(null);
-    setMessage(null);
-
+  async function handleDeleteService(svcId: number) {
+    const token = getAuthToken();
+    if (!token) return;
     try {
-      const token = getAuthToken();
-      if (!token) {
-        throw new Error(t("Please sign in first.", "يرجى تسجيل الدخول أولاً."));
-      }
-      await deleteService(token, serviceId);
-      setMessage(t("Service deleted.", "تم حذف الخدمة."));
+      await deleteService(token, svcId);
       await loadData();
     } catch (err) {
       setError(getErrorMessage(err));
-    } finally {
-      setActionLoading(null);
     }
   }
 
-  async function handleCreateSlot(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setSavingSlot(true);
+  async function handleCreateSlot(e: FormEvent) {
+    e.preventDefault();
+    const token = getAuthToken();
+    if (!token || !slotStart || !slotEnd) return;
+    setCreatingSlot(true);
     setError(null);
-    setMessage(null);
-
+    setNotice(null);
     try {
-      const token = getAuthToken();
-      if (!token) {
-        throw new Error(t("Please sign in first.", "يرجى تسجيل الدخول أولاً."));
-      }
-      if (!slotStartAt || !slotEndAt) {
-        throw new Error(t("Select start and end times.", "اختر وقت البداية والنهاية."));
-      }
-
       await createAvailability(token, {
-        service_type: slotServiceType,
-        city_scope: slotCityScope,
-        languages: slotLanguages,
-        start_at: new Date(slotStartAt).toISOString(),
-        end_at: new Date(slotEndAt).toISOString(),
-        is_available: true
+        service_type: slotType,
+        city_scope: cityScope,
+        languages: selectedLanguages,
+        start_at: new Date(slotStart).toISOString(),
+        end_at: new Date(slotEnd).toISOString(),
+        is_available: true,
       });
-
-      setSlotStartAt("");
-      setSlotEndAt("");
-      setSlotLanguages([]);
-      setMessage(t("Availability slot created.", "تم إنشاء موعد التوفر."));
+      setSlotStart("");
+      setSlotEnd("");
+      setNotice(t("Availability slot added", "تمت إضافة موعد التوفر"));
       await loadData();
     } catch (err) {
       setError(getErrorMessage(err));
     } finally {
-      setSavingSlot(false);
+      setCreatingSlot(false);
     }
   }
 
   async function handleToggleSlot(slot: ProviderAvailability) {
-    setActionLoading(`slot-toggle-${slot.id}`);
-    setError(null);
-    setMessage(null);
-
+    const token = getAuthToken();
+    if (!token) return;
     try {
-      const token = getAuthToken();
-      if (!token) {
-        throw new Error(t("Please sign in first.", "يرجى تسجيل الدخول أولاً."));
-      }
       await updateAvailability(token, slot.id, { is_available: !slot.is_available });
-      setMessage(slot.is_available ? t("Slot marked unavailable.", "تم وضع الموعد كغير متاح.") : t("Slot marked available.", "تم وضع الموعد كمتاح."));
       await loadData();
     } catch (err) {
       setError(getErrorMessage(err));
-    } finally {
-      setActionLoading(null);
     }
   }
 
   async function handleDeleteSlot(slotId: number) {
-    if (!window.confirm(t("Delete this slot?", "حذف هذا الموعد؟"))) {
-      return;
-    }
-    setActionLoading(`slot-delete-${slotId}`);
-    setError(null);
-    setMessage(null);
-
+    const token = getAuthToken();
+    if (!token) return;
     try {
-      const token = getAuthToken();
-      if (!token) {
-        throw new Error(t("Please sign in first.", "يرجى تسجيل الدخول أولاً."));
-      }
       await deleteAvailability(token, slotId);
-      setMessage(t("Slot deleted.", "تم حذف الموعد."));
       await loadData();
     } catch (err) {
       setError(getErrorMessage(err));
-    } finally {
-      setActionLoading(null);
     }
   }
 
+  const toggleChip = (list: string[], setList: (next: string[]) => void, value: string) => {
+    setList(list.includes(value) ? list.filter((x) => x !== value) : [...list, value]);
+  };
+
   return (
     <div className="app-shell">
-      <AppTopNav
-        links={[
-          { href: "/", label: "Home" },
-          { href: "/dashboard/provider", label: "Dashboard" },
-          { href: "/bookings", label: "Bookings" },
-          { href: "/notifications", label: "Notifications" }
-        ]}
-        actions={
-          <button className="btn btn-ghost" onClick={handleSignOut}>
-            {t("Sign Out", "تسجيل الخروج")}
-          </button>
-        }
-      />
+      <AppTopNav />
+      <main className={ws.wsNarrow}>
+        <WorkspaceHeader
+          backHref="/dashboard/provider"
+          backLabel={t("Provider workspace", "مساحة عمل المزود")}
+          title={t("Umrah Services", "خدمات العمرة")}
+          subtitle={t("Manage your pilgrimage business", "أدر أعمالك في خدمات العمرة")}
+          badge={<MembershipStatusBadge status={membershipStatus} locale={locale} />}
+        />
 
-      <main className="container page-container provider-flow provider-manage">
-        <section className="panel provider-hero-panel fade-up" style={{ animationDelay: "0.08s" }}>
-          <div className="provider-hero-grid">
-            <div>
-              <p className="eyebrow">{t("Provider Studio", "استوديو المزود")}</p>
-              <h1 className="page-title">{t("Provider Management", "إدارة حساب المزود")}</h1>
-              <p className="page-sub">{t("Manage your profile, services, pricing, and availability slots.", "أدر ملفك الشخصي وخدماتك وأسعارك ومواعيد التوفر.")}</p>
-              <div className="quick-links provider-hero-actions">
-                <Link href="/dashboard/provider" className="btn btn-outline">{t("Back to Provider Dashboard", "العودة إلى لوحة المزود")}</Link>
-              </div>
-            </div>
-            <aside className="provider-focus-card">
-              <p className="eyebrow">{t("Profile Snapshot", "ملخص الملف")}</p>
-              <h3 className="section-title">{t("Account health at a glance", "حالة الحساب بنظرة سريعة")}</h3>
-              {profile ? (
-                <div className="provider-focus-list">
-                  <article>
-                    <strong>{profile.verification_status}</strong>
-                    <span>{t("Verification", "الاعتماد")}</span>
-                  </article>
-                  <article>
-                    <strong>{profile.rating_average}</strong>
-                    <span>{t("Rating", "التقييم")}</span>
-                  </article>
-                  <article>
-                    <strong>{profile.total_reviews}</strong>
-                    <span>{t("Reviews", "التقييمات")}</span>
-                  </article>
-                </div>
-              ) : (
-                <p className="page-sub mini">{t("Load your profile metrics.", "حمّل مؤشرات ملفك الشخصي.")}</p>
-              )}
-            </aside>
-          </div>
-        </section>
+        {error ? <div className={ws.wsAlertError}>{error}</div> : null}
+        {notice ? <div className={ws.wsAlertSuccess}>{notice}</div> : null}
 
-        <section className="panel tip-panel">
-          <h2 className="section-title">{t("Profile Setup Tips", "إرشادات إعداد الملف")}</h2>
-          <ul className="checklist">
-            <li>{t("Use a clear profile photo and keep professional name consistent.", "استخدم صورة شخصية واضحة وحافظ على اتساق الاسم المهني.")}</li>
-            <li>{t("Keep service location, languages, and credentials up to date.", "حدّث موقع الخدمة واللغات والمؤهلات بشكل مستمر.")}</li>
-            <li>{t("Add services and availability together to improve booking conversion.", "أضف الخدمات ومواعيد التوفر معاً لرفع فرص الحجز.")}</li>
-          </ul>
-          <p className="notice warn">
-            {t(
-              "Warning: Misleading profile details or off-platform contact requests can lead to suspension.",
-              "تحذير: البيانات المضللة أو طلبات التواصل خارج المنصة قد تؤدي إلى الإيقاف."
+        {loading ? (
+          <div className={ws.wsCard}>{t("Loading...", "جاري التحميل...")}</div>
+        ) : !profile ? (
+          <EmptyStateBox
+            title={t("Umrah Services application required", "مطلوب التقديم على خدمات العمرة")}
+            description={t(
+              "Apply to Umrah Services from your Provider workspace to manage services and availability",
+              "قدّم طلب الانضمام إلى خدمات العمرة من مساحة عمل المزود لإدارة خدماتك ومواعيدك"
             )}
-          </p>
-        </section>
-
-        {loading ? <section className="panel">{t("Loading provider data...", "جاري تحميل بيانات المزود...")}</section> : null}
-        {message ? <p className="notice success">{message}</p> : null}
-        {error ? <p className="notice error">{error}</p> : null}
-
-        {!loading ? (
+            action={
+              <Link href="/become-provider?division=UMRAH" className={ws.wsBtnPrimary}>
+                {t("Apply to Umrah Services →", "التقديم على خدمات العمرة ←")}
+              </Link>
+            }
+          />
+        ) : (
           <>
-            <section className="panel provider-section-card fade-up" style={{ animationDelay: "0.16s" }}>
-              <h2 className="section-title">{t("Profile Settings", "إعدادات الملف الشخصي")}</h2>
-              <form className="form-grid provider-form" onSubmit={handleSaveProfile}>
-                <div className="provider-photo-editor provider-photo-editor-premium">
-                  {profile?.profile_photo_url && !removeProfilePhoto ? (
-                    <img
-                      src={profile.profile_photo_url}
-                      alt={t("Provider profile photo", "صورة المزود الشخصية")}
-                      className="provider-photo-lg"
+            <WorkspaceTabs<UmrahTab>
+              active={tab}
+              onChange={setTab}
+              tabs={[
+                { id: "overview", label: t("Overview", "نظرة عامة") },
+                { id: "services", label: t("Services", "الخدمات") },
+                { id: "availability", label: t("Availability", "التوفر") },
+                { id: "bookings", label: t("Bookings", "الحجوزات") },
+                { id: "profile", label: t("Profile", "الملف المهني") },
+              ]}
+            />
+
+            {tab === "overview" ? (
+              <>
+                <div className={ws.wsKpiGrid4}>
+                  <div className={ws.wsKpiCard}>
+                    <div className={ws.wsKpiLabel}>{t("Earnings", "الأرباح")}</div>
+                    <div className={ws.wsKpiValue}>${earningsUsd}</div>
+                  </div>
+                  <div className={ws.wsKpiCard}>
+                    <div className={ws.wsKpiLabel}>{t("Upcoming bookings", "الحجوزات القادمة")}</div>
+                    <div className={ws.wsKpiValue}>{upcomingBookingsCount}</div>
+                  </div>
+                  <div className={ws.wsKpiCard}>
+                    <div className={ws.wsKpiLabel}>{t("Published services", "الخدمات المنشورة")}</div>
+                    <div className={ws.wsKpiValue}>{publishedCount}</div>
+                  </div>
+                  <div className={ws.wsKpiCard}>
+                    <div className={ws.wsKpiLabel}>{t("Completed bookings", "الحجوزات المكتملة")}</div>
+                    <div className={ws.wsKpiValue}>{completedBookingsCount}</div>
+                  </div>
+                </div>
+
+                <div className={ws.wsCard}>
+                  <h2 className={ws.wsSectionTitle}>{t("Get your business ready", "جهّز عملك للبدء")}</h2>
+                  <div className={ws.wsStack}>
+                    <button type="button" onClick={() => setTab("profile")} className={ws.wsChecklistRow}>
+                      <span style={{ display: "flex", alignItems: "center", gap: 10, fontWeight: 500 }}>
+                        {profile.professional_name && profile.bio ? (
+                          <CheckCircle2 size={18} style={{ color: "#06452f" }} />
+                        ) : (
+                          <Circle size={18} style={{ color: "#9ca3af" }} />
+                        )}
+                        <span>{t("Complete your professional profile", "أكمل ملفك المهني")}</span>
+                      </span>
+                      <ChevronRight size={18} style={{ color: "#9ca3af" }} />
+                    </button>
+
+                    <button type="button" onClick={() => setTab("services")} className={ws.wsChecklistRow}>
+                      <span style={{ display: "flex", alignItems: "center", gap: 10, fontWeight: 500 }}>
+                        {services.length > 0 ? (
+                          <CheckCircle2 size={18} style={{ color: "#06452f" }} />
+                        ) : (
+                          <Circle size={18} style={{ color: "#9ca3af" }} />
+                        )}
+                        <span>{t("Create your first service", "أنشئ خدمتك الأولى")}</span>
+                      </span>
+                      <ChevronRight size={18} style={{ color: "#9ca3af" }} />
+                    </button>
+
+                    <button type="button" onClick={() => setTab("availability")} className={ws.wsChecklistRow}>
+                      <span style={{ display: "flex", alignItems: "center", gap: 10, fontWeight: 500 }}>
+                        {slots.length > 0 ? (
+                          <CheckCircle2 size={18} style={{ color: "#06452f" }} />
+                        ) : (
+                          <Circle size={18} style={{ color: "#9ca3af" }} />
+                        )}
+                        <span>{t("Set your availability", "حدد أوقات توفرك")}</span>
+                      </span>
+                      <ChevronRight size={18} style={{ color: "#9ca3af" }} />
+                    </button>
+                  </div>
+                </div>
+              </>
+            ) : null}
+
+            {tab === "services" ? (
+              <div className={ws.wsStack}>
+                <form onSubmit={handleCreateService} className={ws.wsCard}>
+                  <h2 className={ws.wsSectionTitle}>{t("Create service listing", "إضافة خدمة جديدة")}</h2>
+                  <div className={ws.wsFormGrid2}>
+                    <div className={ws.wsField}>
+                      <label className={ws.wsLabel}>{t("Service type", "نوع الخدمة")}</label>
+                      <select
+                        className={ws.wsSelect}
+                        value={serviceType}
+                        onChange={(e) => setServiceType(e.target.value as ServiceType)}
+                      >
+                        {SERVICE_TYPE_OPTIONS.map((opt) => (
+                          <option key={opt} value={opt}>
+                            {withLocale(locale, SERVICE_TITLES[opt].en, SERVICE_TITLES[opt].ar)}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className={ws.wsField}>
+                      <label className={ws.wsLabel}>{t("City", "المدينة")}</label>
+                      <select
+                        className={ws.wsSelect}
+                        value={cityScope}
+                        onChange={(e) => setCityScope(e.target.value as CityScope)}
+                      >
+                        {CITY_SCOPE_OPTIONS.map((c) => (
+                          <option key={c} value={c}>
+                            {c === "MAKKAH" ? t("Makkah", "مكة المكرمة") : t("Madinah", "المدينة المنورة")}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className={ws.wsField}>
+                      <label className={ws.wsLabel}>{t("Price (USD)", "السعر (دولار)")}</label>
+                      <input
+                        type="number"
+                        min="1"
+                        step="1"
+                        className={ws.wsInput}
+                        value={priceAmount}
+                        onChange={(e) => setPriceAmount(e.target.value)}
+                        required
+                      />
+                    </div>
+                    <div className={ws.wsField}>
+                      <label className={ws.wsLabel}>{t("Duration (hours)", "المدة (ساعات)")}</label>
+                      <input
+                        type="number"
+                        min="1"
+                        max="72"
+                        className={ws.wsInput}
+                        value={durationHours}
+                        onChange={(e) => setDurationHours(e.target.value)}
+                        required
+                      />
+                    </div>
+                  </div>
+
+                  {serviceType === "ZIYARAH_GUIDE" ? (
+                    <div className={ws.wsField} style={{ marginTop: 14 }}>
+                      <label className={ws.wsLabel}>{t("Ziyarah locations", "مواقع الزيارة")}</label>
+                      <div className={ws.wsChipGrid}>
+                        {(ZIYARAH_PLACES_BY_CITY[cityScope] || []).map((place) => {
+                          const selected = ziyarahPlaces.includes(place);
+                          return (
+                            <button
+                              key={place}
+                              type="button"
+                              onClick={() => toggleChip(ziyarahPlaces, setZiyarahPlaces, place)}
+                              className={`${ws.wsChip} ${selected ? ws.wsChipSelected : ""}`}
+                            >
+                              {place}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ) : null}
+
+                  <div style={{ marginTop: 16, display: "flex", justifyContent: "flex-end" }}>
+                    <button
+                      type="submit"
+                      disabled={creatingService || membershipStatus !== "APPROVED"}
+                      className={ws.wsBtnPrimary}
+                    >
+                      {creatingService ? t("Creating...", "جاري الإنشاء...") : t("Publish service", "نشر الخدمة")}
+                    </button>
+                  </div>
+                </form>
+
+                <div className={ws.wsCard}>
+                  <h2 className={ws.wsSectionTitle}>{t("Your services", "خدماتك")}</h2>
+                  {services.length === 0 ? (
+                    <EmptyStateBox
+                      title={t("No services published yet", "لا توجد خدمات منشورة بعد")}
+                      description={t("Create your first Umrah service above", "أضف خدمتك الأولى أعلاه")}
                     />
                   ) : (
-                    <div className="provider-photo-fallback provider-photo-lg">
-                      {t("No photo", "لا توجد صورة")}
+                    <div className={ws.wsStack}>
+                      {services.map((svc) => (
+                        <div key={svc.id} className={ws.wsCardCompact}>
+                          <div className={ws.wsCardRow}>
+                            <div>
+                              <div style={{ fontWeight: 600, fontSize: 15 }}>{svc.title}</div>
+                              <div style={{ fontSize: 13, color: "#6b7280" }}>
+                                {svc.city_scope} · ${svc.price_amount} {svc.currency} · {svc.duration_hours}h ·{" "}
+                                {svc.is_active ? t("Active", "نشطة") : t("Paused", "متوقفة")}
+                              </div>
+                            </div>
+                            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+                              {editingPriceId === svc.id ? (
+                                <>
+                                  <input
+                                    type="number"
+                                    className={ws.wsInput}
+                                    style={{ width: 95, padding: "6px 10px" }}
+                                    value={editingPriceVal}
+                                    onChange={(e) => setEditingPriceVal(e.target.value)}
+                                  />
+                                  <button type="button" className={ws.wsBtnPrimary} onClick={() => handleSaveServicePrice(svc.id)}>
+                                    {t("Save", "حفظ")}
+                                  </button>
+                                </>
+                              ) : (
+                                <button
+                                  type="button"
+                                  className={ws.wsBtnSecondary}
+                                  onClick={() => {
+                                    setEditingPriceId(svc.id);
+                                    setEditingPriceVal(String(svc.price_amount));
+                                  }}
+                                >
+                                  {t("Edit price", "تعديل السعر")}
+                                </button>
+                              )}
+                              <button type="button" className={ws.wsBtnSecondary} onClick={() => handleToggleService(svc)}>
+                                {svc.is_active ? t("Pause", "إيقاف") : t("Activate", "تفعيل")}
+                              </button>
+                              <button
+                                type="button"
+                                className={ws.wsBtnSecondary}
+                                style={{ color: "#991b1b" }}
+                                onClick={() => handleDeleteService(svc.id)}
+                              >
+                                {t("Delete", "حذف")}
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      ))}
                     </div>
                   )}
-
-                  <label className="field">
-                    {t("Update Profile Photo", "تحديث الصورة الشخصية")}
-                    <input
-                      className="input"
-                      type="file"
-                      accept="image/*,.jpg,.jpeg,.png,.gif,.webp,.bmp,.tif,.tiff,.heic,.heif,.avif"
-                      onChange={(event) => {
-                        setProfilePhotoFile(event.target.files?.[0] ?? null);
-                        if (event.target.files?.[0]) {
-                          setRemoveProfilePhoto(false);
-                        }
-                      }}
-                    />
-                  </label>
-
-                  <label className="check-item">
-                    <input
-                      type="checkbox"
-                      checked={removeProfilePhoto}
-                      onChange={(event) => {
-                        setRemoveProfilePhoto(event.target.checked);
-                        if (event.target.checked) {
-                          setProfilePhotoFile(null);
-                        }
-                      }}
-                    />
-                    <span>{t("Remove current photo", "إزالة الصورة الحالية")}</span>
-                  </label>
                 </div>
-
-                <div className="field-grid provider-tight-grid">
-                  <label className="field">
-                    {t("Professional Name", "الاسم المهني")}
-                    <input className="input" value={professionalName} onChange={(event) => setProfessionalName(event.target.value)} required />
-                  </label>
-                  <label className="field">
-                    {t("Service Location", "موقع الخدمة")}
-                    <select
-                      className="select"
-                      value={serviceLocation}
-                      onChange={(event) => setServiceLocation(event.target.value as ProviderLocation)}
-                    >
-                      {PROVIDER_LOCATION_OPTIONS.map((option) => (
-                        <option key={option} value={option}>{option}</option>
-                      ))}
-                    </select>
-                  </label>
-                  <label className="field">
-                    {t("Years of Experience", "سنوات الخبرة")}
-                    <input className="input" value={yearsExperience} onChange={(event) => setYearsExperience(event.target.value)} inputMode="numeric" />
-                  </label>
-                </div>
-
-                <div className="field provider-check-section">
-                  {t("Bio Options (no free text)", "خيارات النبذة (بدون كتابة حرة)")}
-                  <div className="language-check-grid">
-                    {PROVIDER_BIO_CHOICES.map((option) => (
-                      <label key={option.key} className="check-item">
-                        <input
-                          type="checkbox"
-                          checked={bioOptions.includes(option.key)}
-                          onChange={(event) => toggleSelection(bioOptions, setBioOptions, option.key, event.target.checked)}
-                        />
-                        <span>{locale === "ar" ? option.ar : option.en}</span>
-                      </label>
-                    ))}
-                  </div>
-                  <p className="page-sub mini">{t("Numbers and private-contact wording are blocked.", "يتم منع الأرقام وعبارات التواصل الخاص.")}</p>
-                </div>
-
-                <div className="field provider-check-section">
-                  {t("Credential Checklist (select only)", "قائمة المؤهلات (اختيارات فقط)")}
-                  <div className="language-check-grid">
-                    {PROVIDER_CREDENTIAL_CHOICES.map((option) => (
-                      <label key={option.key} className="check-item">
-                        <input
-                          type="checkbox"
-                          checked={credentialOptions.includes(option.key)}
-                          onChange={(event) => toggleSelection(credentialOptions, setCredentialOptions, option.key, event.target.checked)}
-                        />
-                        <span>{locale === "ar" ? option.ar : option.en}</span>
-                      </label>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="field provider-check-section">
-                  {t("Supported Languages", "اللغات المدعومة")}
-                  <div className="language-check-grid">
-                    {INTERNATIONAL_LANGUAGES.map((languageOption) => (
-                      <label key={languageOption.value} className="check-item">
-                        <input
-                          type="checkbox"
-                          checked={supportedLanguages.includes(languageOption.value)}
-                          onChange={(event) => toggleSelection(supportedLanguages, setSupportedLanguages, languageOption.value, event.target.checked)}
-                        />
-                        <span>{locale === "ar" ? languageOption.ar : languageOption.en}</span>
-                      </label>
-                    ))}
-                  </div>
-                </div>
-
-                <label className="check-item">
-                  <input type="checkbox" checked={acceptingBookings} onChange={(event) => setAcceptingBookings(event.target.checked)} />
-                  <span>{t("Accept new bookings", "استقبال حجوزات جديدة")}</span>
-                </label>
-
-                <button className="btn btn-primary" type="submit" disabled={savingProfile}>
-                  {savingProfile ? t("Saving...", "جارٍ الحفظ...") : t("Save Profile", "حفظ الملف")}
-                </button>
-              </form>
-            </section>
-
-            <section className="panel provider-section-card fade-up" style={{ animationDelay: "0.24s" }}>
-              <div className="section-head-inline">
-                <h2 className="section-title">{t("Service Listings", "الخدمات المنشورة")}</h2>
-                <p className="page-sub mini">{t("Publish and price offers customers can book instantly.", "انشر عروضك وحدد أسعارها ليتمكن العملاء من الحجز فوراً.")}</p>
               </div>
-              <form className="form-grid provider-form" onSubmit={handleCreateService}>
-                <div className="field-grid">
-                  <label className="field">
-                    {t("Service Type", "نوع الخدمة")}
-                    <select className="select" value={serviceType} onChange={(event) => setServiceType(event.target.value as ServiceType)}>
-                      {SERVICE_TYPE_OPTIONS.map((option) => (
-                        <option key={option} value={option}>{pretty(option)}</option>
-                      ))}
-                    </select>
-                  </label>
-                  <label className="field">
-                    {t("City Scope", "نطاق المدينة")}
-                    <select className="select" value={serviceCityScope} onChange={(event) => setServiceCityScope(event.target.value as CityScope)}>
-                      {CITY_SCOPE_OPTIONS.map((option) => (
-                        <option key={option} value={option}>{pretty(option)}</option>
-                      ))}
-                    </select>
-                  </label>
-                  <label className="field">
-                    {t("Service Title", "عنوان الخدمة")}
-                    <input
-                      className="input"
-                      value={resolvedServiceTitle}
-                      onChange={(event) => setServiceTitle(event.target.value)}
-                      required
-                      disabled={isAutoServiceTitle}
-                    />
-                    {isAutoServiceTitle ? (
-                      <p className="page-sub mini">
-                        {t("Title is automatic for this service type.", "العنوان تلقائي لهذا النوع من الخدمة.")}
-                      </p>
-                    ) : null}
-                  </label>
-                  <label className="field">
-                    {t("Price (USD)", "السعر (USD)")}
-                    <input className="input" value={servicePrice} onChange={(event) => setServicePrice(event.target.value)} inputMode="decimal" required />
-                  </label>
-                </div>
+            ) : null}
 
-                <label className="field">
-                  {t("Description", "الوصف")}
-                  <textarea className="textarea" rows={3} value={serviceDescription} onChange={(event) => setServiceDescription(event.target.value)} required />
-                  <p className="page-sub mini">
-                    {t("Use normal text only. Links and numbers are not allowed.", "استخدم نصاً عادياً فقط. الروابط والأرقام غير مسموحة.")}
-                  </p>
-                </label>
+            {tab === "availability" ? (
+              <div className={ws.wsStack}>
+                <form onSubmit={handleCreateSlot} className={ws.wsCard}>
+                  <h2 className={ws.wsSectionTitle}>{t("Add availability slot", "إضافة موعد توفر")}</h2>
+                  <div className={ws.wsFormGrid2}>
+                    <div className={ws.wsField}>
+                      <label className={ws.wsLabel}>{t("Service type", "نوع الخدمة")}</label>
+                      <select
+                        className={ws.wsSelect}
+                        value={slotType}
+                        onChange={(e) => setSlotType(e.target.value as ServiceType)}
+                      >
+                        {SERVICE_TYPE_OPTIONS.map((opt) => (
+                          <option key={opt} value={opt}>
+                            {withLocale(locale, SERVICE_TITLES[opt].en, SERVICE_TITLES[opt].ar)}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div />
+                    <div className={ws.wsField}>
+                      <label className={ws.wsLabel}>{t("Start date & time", "تاريخ ووقت البداية")}</label>
+                      <input
+                        type="datetime-local"
+                        className={ws.wsInput}
+                        value={slotStart}
+                        onChange={(e) => setSlotStart(e.target.value)}
+                        required
+                      />
+                    </div>
+                    <div className={ws.wsField}>
+                      <label className={ws.wsLabel}>{t("End date & time", "تاريخ ووقت النهاية")}</label>
+                      <input
+                        type="datetime-local"
+                        className={ws.wsInput}
+                        value={slotEnd}
+                        onChange={(e) => setSlotEnd(e.target.value)}
+                        required
+                      />
+                    </div>
+                  </div>
+                  <div style={{ marginTop: 16, display: "flex", justifyContent: "flex-end" }}>
+                    <button type="submit" disabled={creatingSlot} className={ws.wsBtnPrimary}>
+                      {creatingSlot ? t("Adding...", "جاري الإضافة...") : t("Add slot", "إضافة الموعد")}
+                    </button>
+                  </div>
+                </form>
 
-                {serviceType === "ZIYARAH_GUIDE" ? (
-                  <div className="field">
-                    {t("Ziyarah Places", "أماكن الزيارة")}
-                    <div className="language-check-grid">
-                      {ziyarahPlaceOptions.map((place) => (
-                        <label key={place} className="check-item">
-                          <input
-                            type="checkbox"
-                            checked={ziyarahPlaces.includes(place)}
-                            onChange={(event) => toggleSelection(ziyarahPlaces, setZiyarahPlaces, place, event.target.checked)}
-                          />
-                          <span>{place}</span>
-                        </label>
+                <div className={ws.wsCard}>
+                  <h2 className={ws.wsSectionTitle}>{t("Your availability", "مواعيد توفرك")}</h2>
+                  {slots.length === 0 ? (
+                    <EmptyStateBox title={t("No availability slots yet", "لا توجد مواعيد توفر بعد")} />
+                  ) : (
+                    <div className={ws.wsStack}>
+                      {slots.map((slot) => (
+                        <div key={slot.id} className={ws.wsCardCompact}>
+                          <div className={ws.wsCardRow}>
+                            <div>
+                              <div style={{ fontWeight: 600, fontSize: 14 }}>
+                                {slot.service_type} · {new Date(slot.start_at).toLocaleString()}
+                              </div>
+                              <div style={{ fontSize: 12, color: "#6b7280" }}>
+                                {slot.is_available ? t("Available", "متاح") : t("Unavailable", "غير متاح")}
+                              </div>
+                            </div>
+                            <div style={{ display: "flex", gap: 8 }}>
+                              <button type="button" className={ws.wsBtnSecondary} onClick={() => handleToggleSlot(slot)}>
+                                {slot.is_available ? t("Block", "حجب") : t("Unblock", "إتاحة")}
+                              </button>
+                              <button
+                                type="button"
+                                className={ws.wsBtnSecondary}
+                                style={{ color: "#991b1b" }}
+                                onClick={() => handleDeleteSlot(slot.id)}
+                              >
+                                {t("Delete", "حذف")}
+                              </button>
+                            </div>
+                          </div>
+                        </div>
                       ))}
                     </div>
-                    <p className="page-sub mini">
-                      {t(
-                        "Select all places you can guide in this city.",
-                        "اختر جميع الأماكن التي يمكنك الإرشاد فيها داخل هذه المدينة."
-                      )}
-                    </p>
-                  </div>
-                ) : null}
+                  )}
+                </div>
+              </div>
+            ) : null}
 
-                <div className="field">
-                  {t("Service Languages (from profile)", "لغات الخدمة (من الملف الشخصي)")}
-                  <div className="language-check-grid">
-                    {profileLanguageOptions.length === 0 ? (
-                      <p className="page-sub mini">
-                        {t(
-                          "No supported languages in profile yet. Add them above first.",
-                          "لا توجد لغات مدعومة في الملف الشخصي بعد. أضفها أولاً أعلاه."
-                        )}
-                      </p>
-                    ) : null}
-                    {profileLanguageOptions.map((languageOption) => (
-                      <label key={languageOption.value} className="check-item">
-                        <input
-                          type="checkbox"
-                          checked={serviceLanguages.includes(languageOption.value)}
-                          onChange={(event) => toggleSelection(serviceLanguages, setServiceLanguages, languageOption.value, event.target.checked)}
-                        />
-                        <span>{locale === "ar" ? languageOption.ar : languageOption.en}</span>
-                      </label>
+            {tab === "bookings" ? (
+              <div className={ws.wsCard}>
+                <h2 className={ws.wsSectionTitle}>{t("Umrah bookings", "حجوزات العمرة")}</h2>
+                {bookings.length === 0 ? (
+                  <EmptyStateBox
+                    title={t("No Umrah bookings yet", "لا توجد حجوزات عمرة حتى الآن")}
+                    description={t("Incoming customer bookings will appear here", "ستظهر هنا حجوزات العملاء الواردة")}
+                  />
+                ) : (
+                  <div className={ws.wsStack}>
+                    {bookings.map((b) => (
+                      <Link
+                        key={b.id}
+                        href={`/bookings/${b.id}`}
+                        className={ws.wsChecklistRow}
+                      >
+                        <div>
+                          <div style={{ fontWeight: 600, fontSize: 14 }}>
+                            {b.reference} · {b.service_title}
+                          </div>
+                          <div style={{ fontSize: 12, color: "#6b7280" }}>
+                            {b.status} · ${b.total_amount} {b.service_currency}
+                          </div>
+                        </div>
+                        <ChevronRight size={18} style={{ color: "#9ca3af" }} />
+                      </Link>
                     ))}
                   </div>
-                </div>
-
-                <button className="btn btn-primary" type="submit" disabled={savingService}>
-                  {savingService ? t("Creating...", "جارٍ الإنشاء...") : t("Create Service", "إنشاء الخدمة")}
-                </button>
-              </form>
-
-              <div className="cards-grid services-grid provider-services-grid">
-                {services.length === 0 ? (
-                  <article className="panel compact-card">{t("No services yet.", "لا توجد خدمات بعد.")}</article>
-                ) : (
-                  services.map((service) => (
-                    <article key={service.id} className="panel compact-card provider-service-card">
-                      <h3 className="section-title">{service.title}</h3>
-                      <p className="page-sub mini">{pretty(service.service_type)} • {pretty(service.city_scope)}</p>
-                      {service.service_type === "ZIYARAH_GUIDE" && (service.ziyarah_places || []).length > 0 ? (
-                        <p className="page-sub mini">
-                          {t("Places", "الأماكن")}: {service.ziyarah_places.join(", ")}
-                        </p>
-                      ) : null}
-                      <div className="meta-row">
-                        <span className={`status-pill ${service.is_active ? "status-accepted" : "status-unpaid"}`}>
-                          {service.is_active ? t("Active", "نشطة") : t("Inactive", "غير نشطة")}
-                        </span>
-                      </div>
-                      <label className="field">
-                        {t("Price (USD)", "السعر (USD)")}
-                        <input
-                          className="input"
-                          value={servicePrices[service.id] ?? ""}
-                          onChange={(event) => setServicePrices((previous) => ({ ...previous, [service.id]: event.target.value }))}
-                          inputMode="decimal"
-                        />
-                      </label>
-                      <div className="card-actions">
-                        <button className="btn btn-outline" onClick={() => void handleUpdateServicePrice(service.id)} disabled={actionLoading === `service-price-${service.id}`}>
-                          {t("Update Price", "تحديث السعر")}
-                        </button>
-                        <button className="btn btn-ghost" onClick={() => void handleToggleService(service)} disabled={actionLoading === `service-toggle-${service.id}`}>
-                          {service.is_active ? t("Deactivate", "إيقاف") : t("Activate", "تفعيل")}
-                        </button>
-                        <button className="btn btn-ghost" onClick={() => void handleDeleteService(service.id)} disabled={actionLoading === `service-delete-${service.id}`}>
-                          {t("Delete", "حذف")}
-                        </button>
-                      </div>
-                    </article>
-                  ))
                 )}
               </div>
-            </section>
+            ) : null}
 
-            <section className="panel provider-section-card fade-up" style={{ animationDelay: "0.32s" }}>
-              <div className="section-head-inline">
-                <h2 className="section-title">{t("Availability Slots", "مواعيد التوفر")}</h2>
-                <p className="page-sub mini">{t("Keep upcoming slots visible to increase booking speed.", "حافظ على إظهار المواعيد القادمة لزيادة سرعة الحجز.")}</p>
-              </div>
-              <form className="form-grid provider-form" onSubmit={handleCreateSlot}>
-                <div className="field-grid">
-                  <label className="field">
-                    {t("Service Type", "نوع الخدمة")}
-                    <select className="select" value={slotServiceType} onChange={(event) => setSlotServiceType(event.target.value as ServiceType)}>
-                      {SERVICE_TYPE_OPTIONS.map((option) => (
-                        <option key={option} value={option}>{pretty(option)}</option>
-                      ))}
-                    </select>
-                  </label>
-                  <label className="field">
-                    {t("City Scope", "نطاق المدينة")}
-                    <select className="select" value={slotCityScope} onChange={(event) => setSlotCityScope(event.target.value as CityScope)}>
-                      {CITY_SCOPE_OPTIONS.map((option) => (
-                        <option key={option} value={option}>{pretty(option)}</option>
-                      ))}
-                    </select>
-                  </label>
-                  <label className="field">
-                    {t("Start", "البداية")}
-                    <input className="input" type="datetime-local" value={slotStartAt} onChange={(event) => setSlotStartAt(event.target.value)} required />
-                  </label>
-                  <label className="field">
-                    {t("End", "النهاية")}
-                    <input className="input" type="datetime-local" value={slotEndAt} onChange={(event) => setSlotEndAt(event.target.value)} required />
-                  </label>
-                </div>
+            {tab === "profile" ? (
+              <form onSubmit={handleSaveProfile} className={ws.wsCard}>
+                <h2 className={ws.wsSectionTitle}>{t("Professional profile", "الملف المهني")}</h2>
+                <div className={ws.wsStack}>
+                  <div className={ws.wsField}>
+                    <label className={ws.wsLabel}>{t("Professional display name", "الاسم المهني الظاهر")}</label>
+                    <input
+                      className={ws.wsInput}
+                      value={professionalName}
+                      onChange={(e) => setProfessionalName(e.target.value)}
+                      required
+                    />
+                  </div>
 
-                <div className="field">
-                  {t("Languages for this slot", "لغات هذا الموعد")}
-                  <div className="language-check-grid">
-                    {INTERNATIONAL_LANGUAGES.map((languageOption) => (
-                      <label key={languageOption.value} className="check-item">
-                        <input
-                          type="checkbox"
-                          checked={slotLanguages.includes(languageOption.value)}
-                          onChange={(event) => toggleSelection(slotLanguages, setSlotLanguages, languageOption.value, event.target.checked)}
-                        />
-                        <span>{locale === "ar" ? languageOption.ar : languageOption.en}</span>
-                      </label>
-                    ))}
+                  <div className={ws.wsField}>
+                    <label className={ws.wsLabel}>{t("Base locations", "مناطق الخدمة")}</label>
+                    <div className={ws.wsChipGrid}>
+                      {PROVIDER_LOCATION_OPTIONS.map((loc) => {
+                        const selected = selectedLocations.includes(loc);
+                        return (
+                          <button
+                            key={loc}
+                            type="button"
+                            onClick={() => toggleChip(selectedLocations, setSelectedLocations, loc)}
+                            className={`${ws.wsChip} ${selected ? ws.wsChipSelected : ""}`}
+                          >
+                            {loc}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className={ws.wsField}>
+                    <label className={ws.wsLabel}>{t("Spoken languages", "اللغات المتحدث بها")}</label>
+                    <LanguageMultiSelector
+                      values={selectedLanguages}
+                      onChange={setSelectedLanguages}
+                      locale={locale}
+                    />
+                  </div>
+
+                  <div className={ws.wsField}>
+                    <label className={ws.wsLabel}>{t("Professional introduction", "النبذة المهنية")}</label>
+                    <textarea
+                      rows={4}
+                      className={ws.wsTextarea}
+                      value={bio}
+                      onChange={(e) => setBio(e.target.value)}
+                    />
+                  </div>
+
+                  <label style={{ display: "inline-flex", alignItems: "center", gap: 8, fontSize: 14, cursor: "pointer" }}>
+                    <input
+                      type="checkbox"
+                      checked={isAcceptingBookings}
+                      onChange={(e) => setIsAcceptingBookings(e.target.checked)}
+                    />
+                    <span>{t("Currently accepting new bookings", "استقبال حجوزات جديدة حالياً")}</span>
+                  </label>
+
+                  <div style={{ display: "flex", justifyContent: "flex-end" }}>
+                    <button type="submit" disabled={savingProfile} className={ws.wsBtnPrimary}>
+                      {savingProfile ? t("Saving...", "جاري الحفظ...") : t("Save profile", "حفظ الملف")}
+                    </button>
                   </div>
                 </div>
-
-                <button className="btn btn-primary" type="submit" disabled={savingSlot}>
-                  {savingSlot ? t("Publishing...", "جارٍ النشر...") : t("Publish Availability Slot", "نشر موعد توفر")}
-                </button>
               </form>
-
-              <div className="cards-grid provider-slots-grid">
-                {availabilitySlots.length === 0 ? (
-                  <article className="panel compact-card">{t("No slots published yet.", "لا توجد مواعيد منشورة بعد.")}</article>
-                ) : (
-                  availabilitySlots.map((slot) => (
-                    <article key={slot.id} className="panel compact-card provider-slot-card">
-                      <p className="eyebrow">{pretty(slot.service_type)} • {pretty(slot.city_scope)}</p>
-                      <p className="page-sub mini">{new Date(slot.start_at).toLocaleString()} - {new Date(slot.end_at).toLocaleString()}</p>
-                      <p className="page-sub mini">{t("Languages", "اللغات")}: {slot.languages.join(", ") || t("Any", "أي لغة")}</p>
-                      <div className="meta-row">
-                        <span className={`status-pill ${slot.is_available ? "status-accepted" : "status-unpaid"}`}>
-                          {slot.is_available ? t("Available", "متاح") : t("Unavailable", "غير متاح")}
-                        </span>
-                        {slot.booked_by ? <span className="status-pill">{t("Booked", "محجوز")}</span> : null}
-                      </div>
-                      <div className="card-actions">
-                        <button className="btn btn-outline" onClick={() => void handleToggleSlot(slot)} disabled={Boolean(slot.booked_by) || actionLoading === `slot-toggle-${slot.id}`}>
-                          {slot.is_available ? t("Mark Unavailable", "جعله غير متاح") : t("Mark Available", "جعله متاح")}
-                        </button>
-                        <button className="btn btn-ghost" onClick={() => void handleDeleteSlot(slot.id)} disabled={Boolean(slot.booked_by) || actionLoading === `slot-delete-${slot.id}`}>
-                          {t("Delete Slot", "حذف الموعد")}
-                        </button>
-                      </div>
-                    </article>
-                  ))
-                )}
-              </div>
-            </section>
+            ) : null}
           </>
-        ) : null}
+        )}
       </main>
     </div>
   );

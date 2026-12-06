@@ -443,7 +443,7 @@ class Phase52TeacherInfrastructureTests(APITestCase):
         self.client.force_authenticate(user=umrah_user)
         onb = self.client.get("/api/v2/learn/teacher/onboarding/")
         self.assertEqual(onb.status_code, status.HTTP_200_OK)
-        self.assertEqual(onb.data["membership_status"], ProviderMembership.Status.PENDING)
+        self.assertEqual(onb.data["membership_status"], ProviderMembership.Status.DRAFT)
 
         # Still cannot create offerings until LEARN is approved
         self.assertEqual(

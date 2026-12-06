@@ -98,6 +98,7 @@ INSTALLED_APPS = [
     "payouts",
     "core",
     "learn",
+    "requests_div",
 ]
 
 if USE_CLOUDINARY_MEDIA:
@@ -291,6 +292,11 @@ STRIPE_WEBHOOK_URL = os.getenv("STRIPE_WEBHOOK_URL", "").strip()
 STRIPE_SUCCESS_URL = os.getenv("STRIPE_SUCCESS_URL", "").strip()
 STRIPE_CANCEL_URL = os.getenv("STRIPE_CANCEL_URL", "").strip()
 STRIPE_WEBHOOK_TOLERANCE = int(os.getenv("STRIPE_WEBHOOK_TOLERANCE", "300"))
+STRIPE_CONNECT_ENABLED = os.getenv("STRIPE_CONNECT_ENABLED", "false").strip().lower() in ("1", "true", "yes")
+STRIPE_CONNECT_LIVE_TRANSFERS_ENABLED = os.getenv("STRIPE_CONNECT_LIVE_TRANSFERS_ENABLED", "false").strip().lower() in ("1", "true", "yes")
+STRIPE_CONNECT_WEBHOOK_SECRET = os.getenv("STRIPE_CONNECT_WEBHOOK_SECRET", "").strip()
+FREE_MARKETPLACE_DIRECT_PAYMENTS = os.getenv("FREE_MARKETPLACE_DIRECT_PAYMENTS", "true").strip().lower() in ("1", "true", "yes")
+CONTRIBUTIONS_LIVE_ENABLED = os.getenv("CONTRIBUTIONS_LIVE_ENABLED", "false").strip().lower() in ("1", "true", "yes")
 
 # Session & CSRF Cookie Hardening
 SESSION_COOKIE_HTTPONLY = True

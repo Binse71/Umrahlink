@@ -11,6 +11,7 @@ import SiteFooter from "@/components/SiteFooter";
 import { getAuthToken } from "@/lib/auth-client";
 import { ENABLE_LINK_LEARN } from "@/lib/feature-flags";
 import { withLocale } from "@/lib/i18n";
+import { resolveReturnPath } from "@/lib/navigation";
 import {
   LearnTeacherDetail,
   PublicAvailabilitySlot,
@@ -94,7 +95,7 @@ export default function LearnTeacherProfilePage() {
       <main className={styles.section}>
         <div className="ul-container">
           <div style={{ marginBottom: 24 }}>
-            <Link href="/learn/teachers" className={styles.btnSecondary}>
+            <Link href={resolveReturnPath(searchParams, "/learn/teachers", "/learn", `/learn/teachers/${params?.id || ""}`)} className={styles.btnSecondary}>
               {t("Back to teachers", "العودة إلى قائمة المعلمين")}
             </Link>
           </div>
@@ -365,11 +366,16 @@ export default function LearnTeacherProfilePage() {
                                 router.push("/learn/bookings");
                               } else if (isPackageOffer && activeOffer) {
                                 const pkg = await createLearnPackagePurchase(token, activeOffer.id);
-                                const chk = await initiateLearnPackageCheckout(token, pkg.id, "CARD");
-                                if (chk.checkout_url) {
-                                  window.location.href = chk.checkout_url;
-                                } else {
+                                if (pkg.payment_status === "DIRECT_PAYMENT" || pkg.pricing_policy_version === "v3_free_direct") {
+                                  setBookingFeedback(t("Package request sent! Arrange payment directly with the teacher to activate.", "تم إرسال طلب الباقة! رتّب الدفع مباشرة مع المعلم لتفعيلها."));
                                   router.push("/learn/bookings");
+                                } else {
+                                  const chk = await initiateLearnPackageCheckout(token, pkg.id, "CARD");
+                                  if (chk.checkout_url) {
+                                    window.location.href = chk.checkout_url;
+                                  } else {
+                                    router.push("/learn/bookings");
+                                  }
                                 }
                               } else if (activeOffer) {
                                 const slot = selectedSlotUtc || slots[0]?.start_utc;

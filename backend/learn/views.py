@@ -25,7 +25,7 @@ from core.models import (
     UserTwoFactorConfig,
 )
 from core.notifications import notify_division_event
-from core.permissions import IsApprovedTeacherWith2FA, IsProviderAccount, IsStaffWithVerified2FA
+from core.permissions import IsApprovedTeacherWith2FA, IsProviderAccount, IsStaffWithVerified2FA, IsStandardAccount
 from notifications.models import Notification
 
 from .availability import compute_teacher_availability_slots
@@ -67,12 +67,12 @@ def _eligible_teacher_queryset():
 
 
 def _get_or_create_learn_teacher_for_provider(user: User) -> TeacherProfile:
-    if user.role != User.Role.PROVIDER:
-        raise PermissionDenied("Only provider accounts can access Link Learn teacher onboarding.")
+    if user.is_staff or user.role == User.Role.ADMIN:
+        raise PermissionDenied("Staff accounts cannot access Link Learn teacher onboarding.")
     membership, _ = ProviderMembership.objects.get_or_create(
         user=user,
         division=Division.LEARN,
-        defaults={"status": ProviderMembership.Status.PENDING},
+        defaults={"status": ProviderMembership.Status.DRAFT},
     )
     profile, _ = TeacherProfile.objects.get_or_create(
         membership=membership,
@@ -155,7 +155,12 @@ class PublicTeacherViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, vie
 
         country = str(params.get("country") or "").strip()
         if country:
-            qs = qs.filter(country__iexact=country)
+            from core.intl_data import country_filter_variants
+            variants = country_filter_variants(country)
+            c_q = Q()
+            for v in variants:
+                c_q |= Q(country__iexact=v)
+            qs = qs.filter(c_q)
 
         language = str(params.get("language") or "").strip().lower()
         if language:
@@ -303,9 +308,9 @@ class TeacherApplyRegisterView(APIView):
 
 
 class TeacherOnboardingView(APIView):
-    """Path A & Path B: Retrieve or save draft steps for the authenticated provider's Link Learn application."""
+    """Path A & Path B: Retrieve or save draft steps for the authenticated standard user's Link Learn application."""
 
-    permission_classes = [IsAuthenticated, IsProviderAccount]
+    permission_classes = [IsAuthenticated, IsStandardAccount]
 
     def get(self, request):
         teacher = _get_or_create_learn_teacher_for_provider(request.user)
@@ -336,7 +341,7 @@ class TeacherOnboardingView(APIView):
 
 
 class TeacherOnboardingSubmitView(APIView):
-    permission_classes = [IsAuthenticated, IsProviderAccount]
+    permission_classes = [IsAuthenticated, IsStandardAccount]
 
     @transaction.atomic
     def post(self, request):
@@ -467,7 +472,7 @@ class StaffTeacherApplicationViewSet(mixins.ListModelMixin, mixins.RetrieveModel
             request,
             pk,
             app_status=TeacherProfile.ApplicationStatus.INFO_REQUIRED,
-            membership_status=ProviderMembership.Status.PENDING,
+            membership_status=ProviderMembership.Status.INFO_REQUIRED,
             note=note,
         )
 

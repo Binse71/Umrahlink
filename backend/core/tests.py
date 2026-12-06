@@ -85,11 +85,17 @@ class Phase4CoreInfrastructureTests(APITestCase):
         self.media_override.disable()
         shutil.rmtree(self.temp_media, ignore_errors=True)
 
-    def test_division_membership_isolation_and_customer_blocked(self):
-        # Customer cannot apply for division membership
+    def test_division_membership_isolation_and_unified_application(self):
+        # Standard account can apply for division membership independently (Phase 10.2A)
         self.client.force_authenticate(user=self.customer)
         resp = self.client.post("/api/v2/memberships/", {"division": Division.LEARN}, format="json")
-        self.assertEqual(resp.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(resp.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(resp.data["status"], ProviderMembership.Status.PENDING)
+
+        # Staff account cannot hold public division memberships
+        self.client.force_authenticate(user=self.staff)
+        staff_resp = self.client.post("/api/v2/memberships/", {"division": Division.LEARN}, format="json")
+        self.assertEqual(staff_resp.status_code, status.HTTP_403_FORBIDDEN)
 
         # Provider with UMRAH approved does NOT get LEARN or REQUESTS
         ProviderMembership.objects.create(

@@ -2,18 +2,29 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { CheckCircle2, Globe, ShieldCheck, Wallet } from "lucide-react";
+import { useEffect } from "react";
 
 import AppTopNav from "@/components/AppTopNav";
 import { useLanguage } from "@/components/LanguageProvider";
 import SiteFooter from "@/components/SiteFooter";
+import { getStoredUser } from "@/lib/auth-client";
 import { ENABLE_LINK_LEARN } from "@/lib/feature-flags";
 import { withLocale } from "@/lib/i18n";
 import styles from "../learn.module.css";
 
 export default function TeachWithLinkLearnPage() {
+  const router = useRouter();
   const { locale } = useLanguage();
   const t = (en: string, ar: string) => withLocale(locale, en, ar);
+
+  useEffect(() => {
+    const user = getStoredUser();
+    if (user?.capabilities?.approved_divisions?.includes("LEARN")) {
+      router.replace("/dashboard/learn/teacher");
+    }
+  }, [router]);
 
   if (!ENABLE_LINK_LEARN) {
     return (
@@ -92,8 +103,8 @@ export default function TeachWithLinkLearnPage() {
                 </h3>
                 <p className={styles.stepBody}>
                   {t(
-                    "Set your own prices for individual lessons and packages without platform minimums or maximums. An 8% platform commission applies before other applicable deductions.",
-                    "حدّد أسعارك للدروس الفردية والباقات دون حد أدنى أو أقصى، مع عمولة منصة 8% قبل أي استقطاعات أخرى مطبّقة."
+                    "Set your own prices for individual lessons and packages with 0% platform commission. Students and teachers arrange payment directly.",
+                    "حدّد أسعارك للدروس الفردية والباقات بعمولة منصة 0% وترتيب الدفع مباشرة بين الطالب والمعلم."
                   )}
                 </p>
               </div>
@@ -131,11 +142,11 @@ export default function TeachWithLinkLearnPage() {
           <div className="ul-container">
             <div className={styles.compactEmpty}>
               <div>
-                <h2 className={styles.categoryTitle}>{t("Already an Umrah Services provider?", "هل لديك حساب مزود خدمة عمرة مسبقاً؟")}</h2>
+                <h2 className={styles.categoryTitle}>{t("Already have an Umrah Link account?", "هل لديك حساب في عمرة لينك مسبقاً؟")}</h2>
                 <p className={styles.categoryDesc}>
                   {t(
-                    "Sign in with your existing Provider account and apply for Link Learn without creating a duplicate account.",
-                    "سجّل الدخول بحسابك الحالي وقدّم لعضوية لينك للتعلّم دون إنشاء حساب مكرر."
+                    "Sign in with your existing Umrah Link account and apply for Link Learn without creating a duplicate account",
+                    "سجّل الدخول بحسابك الحالي في عمرة لينك وقدّم لعضوية لينك للتعلّم دون إنشاء حساب مكرر"
                   )}
                 </p>
               </div>

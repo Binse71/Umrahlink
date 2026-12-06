@@ -4,6 +4,7 @@ from datetime import timedelta
 
 from django.conf import settings
 from django.db import IntegrityError, transaction
+from django.db.models import Q
 from django.urls import reverse
 from django.utils import timezone
 from rest_framework import status, viewsets
@@ -507,12 +508,15 @@ class BookingViewSet(viewsets.ModelViewSet):
             "payout_ledger",
         )
 
+        scope = (self.request.query_params.get("scope") or "").strip().lower()
         if user.is_staff or user.role == User.Role.ADMIN:
             scoped_queryset = queryset
-        elif user.role == User.Role.PROVIDER:
+        elif scope == "provider":
             scoped_queryset = queryset.filter(provider__user=user)
-        else:
+        elif scope == "customer":
             scoped_queryset = queryset.filter(customer=user)
+        else:
+            scoped_queryset = queryset.filter(Q(customer=user) | Q(provider__user=user))
 
         expire_requested_bookings(scoped_queryset)
         return scoped_queryset
@@ -521,6 +525,8 @@ class BookingViewSet(viewsets.ModelViewSet):
         service = serializer.validated_data["service"]
         availability_slot = serializer.validated_data.get("availability_slot")
 
+        if service.provider.user_id == self.request.user.id:
+            raise ValidationError("You cannot book your own service.")
         if not service.is_active:
             raise ValidationError("Service is inactive.")
         if service.provider.verification_status != service.provider.VerificationStatus.APPROVED:
@@ -570,8 +576,10 @@ class BookingViewSet(viewsets.ModelViewSet):
         booking = self.get_object()
         self._check_participant(booking)
 
-        if request.user.role == User.Role.CUSTOMER and not request.user.is_staff:
-            raise PermissionDenied("Customers cannot set operational booking statuses.")
+        if request.user.id != booking.provider.user_id and not (
+            request.user.is_staff or request.user.role == User.Role.ADMIN
+        ):
+            raise PermissionDenied("Only the assigned provider can set operational booking statuses.")
 
         serializer = BookingStatusUpdateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -611,7 +619,8 @@ class BookingViewSet(viewsets.ModelViewSet):
 
         if new_status in {Booking.Status.REJECTED, Booking.Status.CANCELLED}:
             booking.release_availability_slot()
-            sync_payout_ledger_for_booking(booking=booking, actor=request.user)
+            if booking.pricing_policy_version != "v3_free_direct":
+                sync_payout_ledger_for_booking(booking=booking, actor=request.user)
 
         BookingStatusEvent.objects.create(
             booking=booking,
@@ -651,8 +660,25 @@ class BookingViewSet(viewsets.ModelViewSet):
         booking.provider_completed_confirmed_at = None
         booking.customer_completed_confirmed_at = None
 
+        refund_note = ""
         if booking.escrow_status in {Booking.EscrowStatus.PAID, Booking.EscrowStatus.HELD}:
-            booking.escrow_status = Booking.EscrowStatus.REFUNDED
+            ref = str(booking.payment_reference or "").strip()
+            if ref.startswith(("cs_", "pi_", "ch_")):
+                refund_ok, refund_ext, refund_payload, refund_err = _attempt_auto_refund_for_booking(booking=booking)
+                if refund_ok:
+                    booking.escrow_status = Booking.EscrowStatus.REFUNDED
+                    PaymentWebhookEvent.objects.create(
+                        booking=booking,
+                        external_reference=refund_ext,
+                        event_type=PaymentWebhookEvent.EventType.PAYMENT_REFUNDED,
+                        payload=refund_payload,
+                        processed=True,
+                        processed_at=timezone.now(),
+                    )
+                else:
+                    refund_note = f" [Gateway refund pending/manual review: {refund_err}]"
+            else:
+                booking.escrow_status = Booking.EscrowStatus.REFUNDED
 
         booking.save(
             update_fields=[
@@ -674,7 +700,7 @@ class BookingViewSet(viewsets.ModelViewSet):
             from_status=previous_status,
             to_status=Booking.Status.CANCELLED,
             changed_by=request.user,
-            note=reason,
+            note=(reason + refund_note).strip(),
         )
 
         notify_booking_participants(
@@ -700,7 +726,8 @@ class BookingViewSet(viewsets.ModelViewSet):
             raise ValidationError("Cannot confirm completion for cancelled or rejected bookings.")
         if booking.status == Booking.Status.REQUESTED:
             raise ValidationError("Provider must accept booking before completion confirmation.")
-        if booking.escrow_status not in {
+        is_direct = booking.pricing_policy_version == "v3_free_direct"
+        if not is_direct and booking.escrow_status not in {
             Booking.EscrowStatus.PAID,
             Booking.EscrowStatus.HELD,
             Booking.EscrowStatus.RELEASED,
@@ -757,7 +784,8 @@ class BookingViewSet(viewsets.ModelViewSet):
                 body=f"Booking {booking.reference} marked completed after both confirmations.",
                 actor=request.user,
             )
-            sync_payout_ledger_for_booking(booking=booking, actor=request.user)
+            if booking.pricing_policy_version != "v3_free_direct":
+                sync_payout_ledger_for_booking(booking=booking, actor=request.user)
         else:
             notify_booking_participants(
                 booking=booking,
@@ -891,6 +919,10 @@ class BookingViewSet(viewsets.ModelViewSet):
 
         if request.user.id != booking.customer_id and not (request.user.is_staff or request.user.role == User.Role.ADMIN):
             raise PermissionDenied("Only the booking customer can initialize payment.")
+        if booking.pricing_policy_version == "v3_free_direct" or booking.escrow_status == Booking.EscrowStatus.DIRECT_ARRANGEMENT:
+            raise ValidationError(
+                "Payments for new bookings are arranged directly between you and the provider. Umrah Link does not collect or hold service payments."
+            )
         if booking.status in {Booking.Status.CANCELLED, Booking.Status.REJECTED, Booking.Status.COMPLETED}:
             raise ValidationError("Cannot initialize payment for this booking status.")
         if booking.escrow_status in {
@@ -1079,13 +1111,23 @@ class PaymentWebhookView(APIView):
         payload_data = stripe_event.get("data") if isinstance(stripe_event.get("data"), dict) else {}
         stripe_object = payload_data.get("object") if isinstance(payload_data.get("object"), dict) else {}
         metadata = stripe_object.get("metadata") if isinstance(stripe_object.get("metadata"), dict) else {}
-        if str(metadata.get("division") or "").upper() == "LEARN":
+        div_meta = str(metadata.get("division") or "").upper()
+        if div_meta == "LEARN":
             from learn.payments_service import handle_learn_stripe_webhook_event
 
             return handle_learn_stripe_webhook_event(
                 stripe_event=stripe_event,
                 stripe_event_id=stripe_event_id,
                 stripe_event_type=stripe_event_type,
+                stripe_object=stripe_object,
+                mapped_event_type=mapped_event_type,
+            )
+        if div_meta == "REQUESTS":
+            from requests_div.services import handle_requests_stripe_webhook_event
+
+            return handle_requests_stripe_webhook_event(
+                stripe_event=stripe_event,
+                stripe_event_id=stripe_event_id,
                 stripe_object=stripe_object,
                 mapped_event_type=mapped_event_type,
             )

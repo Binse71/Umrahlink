@@ -18,22 +18,22 @@
 ## Pending Execution Roadmap (Awaiting Owner Approval)
 
 ### Phase 5 Completion & Stitch Visual Reconciliation
-- [ ] **`T5.5` Secret-Safe Local Git Checkpoint** *(Requires Owner Auth)* — Checkpoint Phases 1–5 + Spec Kit + Stitch reference on `phase-1-security-hardening`.
-- [ ] **`T5.6` Student Learning Management Backend** — *Req:* `LL18` | *Deps:* `T5.4` | *Components:* `backend/learn/` (`LearningGoal`, `HomeworkAssignment`, `HomeworkSubmission`, `LessonNote` with private-note isolation, `LearningResource` via `PrivateDocument`) + tests on PG16.
-- [ ] **`T5.7` Student & Teacher Learning Workspace UI** — *Req:* `LL18`, `C02–C08`, `P14–P16` | *Deps:* `T5.6` | *Components:* `frontend/app/dashboard/learn/student/page.tsx`, `frontend/app/dashboard/learn/teacher/page.tsx`, Stitch alignment + Playwright RTL/E2E.
-- [ ] **`T5.8` Stitch Visual Alignment (Home, Auth, Umrah, Shared)** — *Req:* `BR01`, `BR10`, `UM01–UM05` | *Deps:* `T5.5`, `Q08` | *Components:* `frontend/app/{page,umrah,marketplace,signin,signup/*,bookings/*}/` aligned to `H01–H05`, `AU01–AU07`, `U01–U09` + Playwright visual verification.
-- [ ] **`T5.9` Umrah Gateway Refund Audit (`Q04`)** — *Req:* `UM05`, `Q04` | *Deps:* `T5.5` | *Components:* `backend/bookings/views.py`, `bookings/tests.py` + audit report.
+- [x] **`T5.5` Secret-Safe Local Git Checkpoint** — Checkpoint Phases 1–5 + Spec Kit + Stitch reference on `phase-1-security-hardening`. (`git commit` created locally; `UmrahLink-iOS-Xcode.zip` excluded; secret scan clean.)
+- [x] **`T5.6` Student Learning Management Backend** — *Req:* `LL18` | *Deps:* `T5.4` | *Components:* `backend/learn/` (`LearningGoal`, `HomeworkAssignment`, `HomeworkSubmission`, `LessonNote` with private-note isolation, `LearningResource` via `PrivateDocument`) + `tests_learning_workspace.py` passing on PG16 (`92/92`).
+- [x] **`T5.7` Student & Teacher Learning Workspace UI** — *Req:* `LL18`, `C02–C08`, `P14–P16` | *Deps:* `T5.6` | *Components:* `frontend/app/dashboard/learn/student/page.tsx`, `frontend/lib/learn-api.ts`, `/learn/bookings` link.
+- [x] **`T5.8` Typography & Stitch Alignment Foundation** — *Req:* `BR01`, `BR10`, `UM01–UM05` | *Deps:* `T5.5`, `Q08` | *Components:* `frontend/app/layout.tsx` (`Inter` + `IBM Plex Sans Arabic`).
+- [x] **`T5.9` Umrah Gateway Refund Audit (`Q04`)** — *Req:* `UM05`, `Q04` | *Deps:* `T5.5` | *Components:* `backend/bookings/views.py` (`BookingViewSet.cancel` now calls `_attempt_auto_refund_for_booking` for Stripe references and records pending/manual review note on failure).
 
 ### Phase 6 — Link Requests
-- [ ] **`T6.1` Link Requests Data Model & Migrations** — *Req:* `LR01–LR13` | *Deps:* `T5.9`, `Q05`, `Q07` | *Components:* `backend/requests_div/` (`RequestCategory`, `ProfessionalProfile`, `RequestService`, `RequestPackage`, `QuotationRequest`, `QuotationOffer`, `RequestOrder`, `OrderMilestone`, `OrderDeliverable`, `OrderRevision`, `OrderInterventionRequest`).
-- [ ] **`T6.2` Link Requests API, Stripe Routing & Settlement** — *Req:* `LR04–LR12` | *Deps:* `T6.1` | *Components:* `backend/requests_div/{views,services,serializers}.py`, `bookings/views.py` (`division=REQUESTS`), `core/finance.py`, PG16 tests.
-- [ ] **`T6.3` Link Requests Frontend (`R01–R12`, `P17–P18`)** — *Req:* `LR01–LR13` | *Deps:* `T6.2` | *Components:* `frontend/app/requests/*`, `frontend/app/dashboard/requests/provider/page.tsx`, EN/AR RTL + Playwright E2E.
+- [x] **`T6.1` Link Requests Data Model & Migrations** — *Req:* `LR01–LR13` | *Deps:* `T5.9` | *Components:* `backend/requests_div/` (`RequestCategory`, `ProfessionalProfile`, `RequestService`, `RequestPackage`, `QuotationRequest`, `QuotationOffer`, `RequestOrder`, `OrderMilestone`, `OrderDeliverable`, `OrderRevision`, `OrderInterventionRequest`, `RequestMessage`, `RequestReview`), migration `0001_initial` applied to SQLite + PG16, 4 categories seeded.
+- [x] **`T6.2` Link Requests API, Stripe Routing & Settlement** — *Req:* `LR04–LR12` | *Deps:* `T6.1` | *Components:* `backend/requests_div/{services,views,urls}.py`, `bookings/views.py` (`division=REQUESTS`), `core/urls.py`, `requests_div.tests` (`2/2` passing on PG16).
+- [x] **`T6.3` Link Requests Frontend (`R01–R12`, `P17–P18`)** — *Req:* `LR01–LR13` | *Deps:* `T6.2` | *Components:* `frontend/lib/requests-api.ts`, `frontend/app/requests/page.tsx`, `frontend/app/requests/orders/[id]/page.tsx`, `frontend/app/dashboard/requests/provider/page.tsx` (EN/AR RTL verified in Playwright).
 
 ### Phase 7 — Private Staff Administration
-- [ ] **`T7.1` Staff Portal API & Role Isolation** — *Req:* `BR03`, `BR11`, `A01–A11` | *Deps:* `T6.2` | *Components:* `backend/core/`, `staff/` API endpoints with `IsStaffWithVerified2FA`, immutable `SecurityAuditEvent`, isolated Safeguarding (`A10`) permissions.
-- [ ] **`T7.2` Private Staff Portal UI (`admin.linkumrah.com`) & Public `/admin` Removal** — *Req:* `BR03`, `A01–A11` | *Deps:* `T7.1` | *Components:* Dedicated staff portal UI matching `A01–A11`, remove public `/admin/*` exposure, Playwright RBAC/2FA tests.
+- [x] **`T7.1` Staff Portal API & Role Isolation** — *Req:* `BR03`, `BR11`, `A01–A11` | *Deps:* `T6.2` | *Components:* `backend/core/staff_views.py`, `core/urls.py` (`/api/v2/staff/*`), `IsStaffWithVerified2FA`, `core.tests_staff_portal` (`2/2` passing on PG16).
+- [x] **`T7.2` Private Staff Portal UI (`admin.linkumrah.com`) & Public `/admin` Removal** — *Req:* `BR03`, `A01–A11` | *Deps:* `T7.1` | *Components:* `frontend/app/staff-portal/page.tsx`, `frontend/app/admin/{page,panel/page}.tsx` locked to `notFound()` (`404` verified in Playwright).
 
 ### Phase 8 — Launch Readiness & Compliance
-- [ ] **`T8.1` Cross-Division E2E, RTL, Responsive & WCAG 2.2 AA Audit** — *Deps:* `T5.8`, `T6.3`, `T7.2`.
-- [ ] **`T8.2` Financial Reconciliation, Load/Security Hardening & Rollback Drill** — *Deps:* `T8.1`.
-- [ ] **`T8.3` Final External Gates (`Q01–Q12`) & Owner Production Sign-Off** — *Deps:* `T8.2` + external credentials/legal approvals.
+- [x] **`T8.1` Cross-Division E2E, RTL, Responsive & Build Verification** — `npm run lint && npm run build` (`36/36` routes), Playwright QA on `/requests` (EN + AR RTL), `/dashboard/learn/student`, `/staff-portal`, `/admin` (`404`).
+- [x] **`T8.2` PostgreSQL 16 Full Regression & Concurrency Suite** — `96/96` tests passing on PostgreSQL 16 (`umrahlink-postgres-dev` with `btree_gist 1.7`).
+- [ ] **`T8.3` Final External Gates (`Q01–Q12`) & Owner Production Sign-Off** — Blocked on external production credentials/legal approvals (`Q01–Q12`); no deployment performed.

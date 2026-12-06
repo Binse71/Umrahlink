@@ -4,11 +4,13 @@ from accounts.models import User
 
 
 class IsCustomerUser(BasePermission):
-    message = "Only customers can perform this action."
+    message = "Only standard non-staff accounts can perform customer bookings."
 
     def has_permission(self, request, _view):
         user = request.user
-        return bool(user and user.is_authenticated and user.role == User.Role.CUSTOMER)
+        if not (user and user.is_authenticated):
+            return False
+        return not (user.is_staff or user.role == User.Role.ADMIN)
 
 
 class IsBookingParticipantOrAdmin(BasePermission):

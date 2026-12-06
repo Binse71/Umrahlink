@@ -135,9 +135,14 @@ export default function StudentLearnBookingsPage() {
                 {t("My Lessons & Packages", "دروسي وباقاتي")}
               </h1>
             </div>
-            <Link href="/learn/teachers" className={styles.btnPrimary}>
-              {t("Find a Teacher", "ابحث عن معلم")}
-            </Link>
+            <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+              <Link href="/dashboard/learn/student" className={styles.btnSecondary}>
+                {t("Student Workspace", "مساحة الطالب")}
+              </Link>
+              <Link href="/learn/teachers" className={styles.btnPrimary}>
+                {t("Find a Teacher", "ابحث عن معلم")}
+              </Link>
+            </div>
           </div>
 
           {errorMsg ? (
@@ -188,7 +193,7 @@ export default function StudentLearnBookingsPage() {
                               </p>
                             </div>
                             <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-                              {b.booking_status === "ACCEPTED_AWAITING_PAYMENT" ? (
+                              {b.booking_status === "ACCEPTED_AWAITING_PAYMENT" && b.payment_status !== "DIRECT_PAYMENT" ? (
                                 <button
                                   type="button"
                                   onClick={() => handlePayBooking(b.id)}
@@ -303,7 +308,7 @@ export default function StudentLearnBookingsPage() {
                             </p>
                           </div>
                           <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-                            {p.status === "PENDING_PAYMENT" ? (
+                            {p.status === "PENDING_PAYMENT" && p.payment_status !== "DIRECT_PAYMENT" ? (
                               <button
                                 type="button"
                                 onClick={() => handlePayPackage(p.id)}
@@ -312,6 +317,10 @@ export default function StudentLearnBookingsPage() {
                               >
                                 {t("Pay for Package", "ادفع للباقة")}
                               </button>
+                            ) : p.status === "PENDING_PAYMENT" ? (
+                              <span style={{ fontSize: 12, color: "#6b7280", fontWeight: 600 }}>
+                                {t("Arrange payment directly with teacher to activate", "رتّب الدفع مباشرة مع المعلم لتفعيل الباقة")}
+                              </span>
                             ) : null}
                             {p.status === "ACTIVE" && (p.balances?.available ?? 0) > 0 ? (
                               <Link href={`/learn/teachers/${p.teacher_id}?package_id=${p.id}`} className={styles.btnPrimary}>

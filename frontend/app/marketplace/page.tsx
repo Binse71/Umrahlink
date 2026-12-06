@@ -3,12 +3,13 @@
 import Image from "next/image";
 import Link from "next/link";
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowRight, BadgeCheck, SlidersHorizontal, Star } from "lucide-react";
 
 import AppTopNav from "@/components/AppTopNav";
 import { useLanguage } from "@/components/LanguageProvider";
 import SiteFooter from "@/components/SiteFooter";
+import { SelectDropdown } from "@/components/ui/SelectDropdown";
 import {
   CityScope,
   ProviderProfile,
@@ -17,9 +18,10 @@ import {
   listProviders,
   listServices,
 } from "@/lib/api";
-import { getStoredUser } from "@/lib/auth-client";
+import { buildSignInUrl, getStoredUser } from "@/lib/auth-client";
 import { withLocale } from "@/lib/i18n";
 import { INTERNATIONAL_LANGUAGES } from "@/lib/languages";
+import { withReturnTo } from "@/lib/navigation";
 import styles from "./marketplace.module.css";
 
 type SortOption = "RECOMMENDED" | "PRICE_ASC" | "PRICE_DESC" | "RATING_DESC";
@@ -48,16 +50,33 @@ function getInitials(name: string) {
 function MarketplaceContent() {
   const { locale } = useLanguage();
   const t = (en: string, ar: string) => withLocale(locale, en, ar);
+  const router = useRouter();
   const searchParams = useSearchParams();
 
   const initialType = (searchParams.get("service_type") || "") as ServiceType | "";
   const [serviceType, setServiceType] = useState<ServiceType | "">(initialType);
-  const [searchQuery, setSearchQuery] = useState("");
-  const [cityScope, setCityScope] = useState<CityScope | "">("");
-  const [language, setLanguage] = useState("");
-  const [maxPrice, setMaxPrice] = useState("");
-  const [sortBy, setSortBy] = useState<SortOption>("RECOMMENDED");
+  const [searchQuery, setSearchQuery] = useState(searchParams.get("q") || "");
+  const [cityScope, setCityScope] = useState<CityScope | "">((searchParams.get("city_scope") || "") as CityScope | "");
+  const [language, setLanguage] = useState(searchParams.get("language") || "");
+  const [maxPrice, setMaxPrice] = useState(searchParams.get("max_price") || "");
+  const [sortBy, setSortBy] = useState<SortOption>((searchParams.get("sort") as SortOption) || "RECOMMENDED");
   const [filtersOpen, setFiltersOpen] = useState(false);
+
+  const currentMarketplaceUrl = useMemo(() => {
+    const params = new URLSearchParams();
+    if (serviceType) params.set("service_type", serviceType);
+    if (searchQuery.trim()) params.set("q", searchQuery.trim());
+    if (cityScope) params.set("city_scope", cityScope);
+    if (language) params.set("language", language);
+    if (maxPrice) params.set("max_price", maxPrice);
+    if (sortBy !== "RECOMMENDED") params.set("sort", sortBy);
+    const qs = params.toString();
+    return `/marketplace${qs ? `?${qs}` : ""}`;
+  }, [serviceType, searchQuery, cityScope, language, maxPrice, sortBy]);
+
+  useEffect(() => {
+    router.replace(currentMarketplaceUrl, { scroll: false });
+  }, [currentMarketplaceUrl, router]);
 
   const [services, setServices] = useState<Service[]>([]);
   const [providersById, setProvidersById] = useState<Record<number, ProviderProfile>>({});
@@ -292,19 +311,18 @@ function MarketplaceContent() {
                       <label htmlFor="mp-lang" className={styles.searchLabel}>
                         {t("Language", "اللغة")}
                       </label>
-                      <select
+                      <SelectDropdown
                         id="mp-lang"
-                        className="select"
                         value={language}
-                        onChange={(e) => setLanguage(e.target.value)}
-                      >
-                        <option value="">{t("Any language", "أي لغة")}</option>
-                        {INTERNATIONAL_LANGUAGES.map((lang) => (
-                          <option key={lang.value} value={lang.value}>
-                            {locale === "ar" ? lang.ar : lang.en}
-                          </option>
-                        ))}
-                      </select>
+                        onChange={(val) => setLanguage(val)}
+                        options={[
+                          { value: "", label: t("Any language", "أي لغة") },
+                          ...INTERNATIONAL_LANGUAGES.map((lang) => ({
+                            value: lang.value,
+                            label: locale === "ar" ? lang.ar : lang.en,
+                          })),
+                        ]}
+                      />
                     </div>
 
                     <div className="field">
@@ -327,17 +345,17 @@ function MarketplaceContent() {
                       <label htmlFor="mp-sort" className={styles.searchLabel}>
                         {t("Sort by", "الترتيب حسب")}
                       </label>
-                      <select
+                      <SelectDropdown
                         id="mp-sort"
-                        className="select"
                         value={sortBy}
-                        onChange={(e) => setSortBy(e.target.value as SortOption)}
-                      >
-                        <option value="RECOMMENDED">{t("Recommended", "الموصى به")}</option>
-                        <option value="PRICE_ASC">{t("Price: Low to High", "السعر: من الأقل إلى الأعلى")}</option>
-                        <option value="PRICE_DESC">{t("Price: High to Low", "السعر: من الأعلى إلى الأقل")}</option>
-                        <option value="RATING_DESC">{t("Top Rated", "الأعلى تقييماً")}</option>
-                      </select>
+                        onChange={(val) => setSortBy(val as SortOption)}
+                        options={[
+                          { value: "RECOMMENDED", label: t("Recommended", "الموصى به") },
+                          { value: "PRICE_ASC", label: t("Price: Low to High", "السعر: من الأقل إلى الأعلى") },
+                          { value: "PRICE_DESC", label: t("Price: High to Low", "السعر: من الأعلى إلى الأقل") },
+                          { value: "RATING_DESC", label: t("Top Rated", "الأعلى تقييماً") },
+                        ]}
+                      />
                     </div>
                   </div>
 
@@ -420,7 +438,7 @@ function MarketplaceContent() {
 
                     return (
                       <article key={service.id} className={styles.listingCard}>
-                        <Link href={`/services/${service.id}`} className={styles.listingMedia}>
+                        <Link href={withReturnTo(`/services/${service.id}`, currentMarketplaceUrl)} className={styles.listingMedia}>
                           <Image
                             src={serviceTypeImage(service.service_type)}
                             alt={service.title}
@@ -441,7 +459,7 @@ function MarketplaceContent() {
                         </div>
 
                         <h2 className={styles.listingTitle}>
-                          <Link href={`/services/${service.id}`}>{service.title}</Link>
+                          <Link href={withReturnTo(`/services/${service.id}`, currentMarketplaceUrl)}>{service.title}</Link>
                         </h2>
 
                         <div className={styles.listingProviderRow}>
@@ -453,7 +471,7 @@ function MarketplaceContent() {
                               <span>{getInitials(service.provider_name)}</span>
                             )}
                           </div>
-                          <Link href={`/providers/${service.provider}`} className={styles.providerName}>
+                          <Link href={withReturnTo(`/providers/${service.provider}`, currentMarketplaceUrl)} className={styles.providerName}>
                             {service.provider_name}
                           </Link>
                           <BadgeCheck size={15} className={styles.verifiedIcon} aria-label={t("Verified provider", "مزود معتمد")} />
@@ -470,11 +488,15 @@ function MarketplaceContent() {
                             <span className={styles.listingPriceUnit}>{service.currency}</span>
                           </div>
                           <div className={styles.listingLinks}>
-                            <Link href={`/services/${service.id}`} className={styles.detailLink}>
+                            <Link href={withReturnTo(`/services/${service.id}`, currentMarketplaceUrl)} className={styles.detailLink}>
                               {t("Details", "التفاصيل")}
                             </Link>
                             <Link
-                              href={storedUser ? `/bookings/new?service=${service.id}` : "/signin"}
+                              href={
+                                storedUser
+                                  ? withReturnTo(`/bookings/new?service=${service.id}`, currentMarketplaceUrl)
+                                  : buildSignInUrl(`/bookings/new?service=${service.id}`)
+                              }
                               className="ul-btn ul-btn-primary ul-btn-sm"
                             >
                               {t("Book", "احجز")}

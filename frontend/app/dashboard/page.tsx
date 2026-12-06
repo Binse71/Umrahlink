@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import AppTopNav from "@/components/AppTopNav";
 import { useLanguage } from "@/components/LanguageProvider";
 import { getErrorMessage, getMe } from "@/lib/api";
-import { getAuthToken, setStoredUser } from "@/lib/auth-client";
+import { buildSignInUrl, getAuthToken, setStoredUser } from "@/lib/auth-client";
 import { withLocale } from "@/lib/i18n";
 
 export default function DashboardRedirectPage() {
@@ -21,7 +21,7 @@ export default function DashboardRedirectPage() {
     async function run() {
       const token = getAuthToken();
       if (!token) {
-        router.replace("/signin");
+        router.replace(buildSignInUrl());
         return;
       }
 
@@ -33,8 +33,8 @@ export default function DashboardRedirectPage() {
         }
 
         if (me.role === "ADMIN" || me.is_staff) {
-          router.replace("/admin/panel");
-        } else if (me.role === "PROVIDER") {
+          router.replace("/staff-portal");
+        } else if (me.active_workspace_mode === "PROVIDER") {
           router.replace("/dashboard/provider");
         } else {
           router.replace("/dashboard/customer");

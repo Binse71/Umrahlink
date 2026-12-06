@@ -10,6 +10,7 @@ from rest_framework.views import APIView
 from accounts.models import ProviderProfile, User
 from bookings.models import Booking
 
+from .eligibility import get_country_payout_options
 from .models import PayoutLedger, ProviderPayoutProfile
 from .permissions import IsPlatformAdmin
 from .serializers import PayoutActionSerializer, PayoutLedgerSerializer, ProviderPayoutProfileSerializer
@@ -33,37 +34,249 @@ def validate_payout_approval_preconditions(*, booking: Booking):
         raise ValidationError("Payout approval is blocked while the booking has an open dispute.")
 
 
-class ProviderPayoutProfileMeView(APIView):
+class PayoutEligibilityView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
-        if request.user.role != User.Role.PROVIDER:
-            return Response({"detail": "Only providers can access this endpoint."}, status=status.HTTP_403_FORBIDDEN)
+        country = str(request.query_params.get("country") or "").strip()
+        return Response(get_country_payout_options(country))
 
-        profile = getattr(request.user, "provider_profile", None)
-        if profile is None:
-            return Response({"detail": "Provider profile not found."}, status=status.HTTP_404_NOT_FOUND)
 
-        payout_profile = ProviderPayoutProfile.objects.filter(provider=profile).first()
+class StripeConnectStatusView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        from django.conf import settings
+        from bookings import stripe_gateway
+
+        pp = ProviderPayoutProfile.objects.filter(user=request.user).first()
+        if pp is None and getattr(request.user, "provider_profile", None) is not None:
+            pp = ProviderPayoutProfile.objects.filter(provider=request.user.provider_profile).first()
+
+        connect_enabled = bool(getattr(settings, "STRIPE_CONNECT_ENABLED", False))
+        live_transfers_enabled = bool(getattr(settings, "STRIPE_CONNECT_LIVE_TRANSFERS_ENABLED", False))
+        current_status = pp.stripe_connect_status if pp else ProviderPayoutProfile.ConnectStatus.NOT_CONNECTED
+        account_id = pp.stripe_connect_account_id if pp else ""
+        capabilities_info: dict = {}
+
+        if pp and account_id and connect_enabled and stripe_gateway.is_configured():
+            try:
+                acct = stripe_gateway.retrieve_connect_account(account_id=account_id)
+                derived_status, capabilities_info = stripe_gateway.derive_connect_status(acct)
+                if derived_status != pp.stripe_connect_status:
+                    pp.stripe_connect_status = derived_status
+                    pp.save(update_fields=["stripe_connect_status", "updated_at"])
+                current_status = derived_status
+            except stripe_gateway.StripeError as exc:
+                capabilities_info["sync_error"] = str(exc)
+
+        return Response(
+            {
+                "connect_enabled": connect_enabled,
+                "live_transfers_enabled": live_transfers_enabled,
+                "status": current_status,
+                "account_id": account_id,
+                **capabilities_info,
+                "detail": (
+                    "Stripe Connect is ready for onboarding."
+                    if connect_enabled
+                    else "Stripe Connect onboarding is pending platform Connect activation."
+                ),
+            }
+        )
+
+
+class StripeConnectOnboardView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        from django.conf import settings
+        from bookings import stripe_gateway
+        from core.intl_data import normalize_country_code
+
+        if request.user.is_staff or request.user.role == User.Role.ADMIN or not getattr(request.user, "has_provider_record", False):
+            return Response({"detail": "Only accounts with provider capabilities can access Stripe Connect onboarding."}, status=status.HTTP_403_FORBIDDEN)
+
+        if not getattr(settings, "STRIPE_CONNECT_ENABLED", False) or not stripe_gateway.is_configured():
+            return Response(
+                {
+                    "detail": "Stripe Connect is not yet activated in this environment. Enable STRIPE_CONNECT_ENABLED with valid Stripe credentials."
+                },
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+
+        country = normalize_country_code(str(request.data.get("country") or ""))
+        if not country:
+            pp_existing = ProviderPayoutProfile.objects.filter(user=request.user).first()
+            country = normalize_country_code(pp_existing.payout_country if pp_existing else "") or "GB"
+
+        eligibility = get_country_payout_options(country)
+        connect_option = next((m for m in eligibility.get("methods", []) if m.get("method") == "STRIPE_CONNECT"), None)
+        if not connect_option or not connect_option.get("available"):
+            return Response(
+                {"detail": f"Stripe Connect is not supported for country {country} on this UK platform account."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        umrah_profile = getattr(request.user, "provider_profile", None)
+        pp, _ = ProviderPayoutProfile.objects.get_or_create(
+            user=request.user,
+            defaults={
+                "provider": umrah_profile,
+                "payout_country": country,
+                "method": ProviderPayoutProfile.Method.STRIPE_CONNECT,
+            },
+        )
+        if not pp.payout_country:
+            pp.payout_country = country
+        if pp.method != ProviderPayoutProfile.Method.STRIPE_CONNECT:
+            pp.method = ProviderPayoutProfile.Method.STRIPE_CONNECT
+
+        if not pp.stripe_connect_account_id:
+            acct = stripe_gateway.create_connect_account(
+                email=request.user.email,
+                country=country,
+                user_id=request.user.id,
+            )
+            pp.stripe_connect_account_id = str(acct.get("id") or "")
+            pp.stripe_connect_status = ProviderPayoutProfile.ConnectStatus.ONBOARDING_INCOMPLETE
+
+        pp.save(update_fields=["payout_country", "method", "stripe_connect_account_id", "stripe_connect_status", "updated_at"])
+
+        frontend_base = getattr(settings, "FRONTEND_BASE_URL", "http://localhost:3000").rstrip("/")
+        return_url = str(request.data.get("return_url") or f"{frontend_base}/settings?tab=payout&connect=return")
+        refresh_url = str(request.data.get("refresh_url") or f"{frontend_base}/settings?tab=payout&connect=refresh")
+
+        link = stripe_gateway.create_connect_account_link(
+            account_id=pp.stripe_connect_account_id,
+            refresh_url=refresh_url,
+            return_url=return_url,
+            link_type="account_onboarding",
+        )
+        return Response(
+            {
+                "url": link.get("url"),
+                "account_id": pp.stripe_connect_account_id,
+                "status": pp.stripe_connect_status,
+            }
+        )
+
+
+class StripeConnectLoginLinkView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        from django.conf import settings
+        from bookings import stripe_gateway
+
+        if not getattr(settings, "STRIPE_CONNECT_ENABLED", False) or not stripe_gateway.is_configured():
+            return Response(
+                {"detail": "Stripe Connect is not yet activated in this environment."},
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+        pp = ProviderPayoutProfile.objects.filter(user=request.user).first()
+        if not pp or not pp.stripe_connect_account_id:
+            return Response({"detail": "No connected Stripe account found."}, status=status.HTTP_404_NOT_FOUND)
+        link = stripe_gateway.create_connect_login_link(account_id=pp.stripe_connect_account_id)
+        return Response({"url": link.get("url")})
+
+
+class StripeConnectWebhookView(APIView):
+    permission_classes = []
+    authentication_classes = []
+
+    def post(self, request):
+        from django.conf import settings
+        from bookings import stripe_gateway
+        from core.models import WithdrawalRequest
+
+        sig = request.META.get("HTTP_STRIPE_SIGNATURE", "")
+        secret = getattr(settings, "STRIPE_CONNECT_WEBHOOK_SECRET", "") or getattr(settings, "STRIPE_WEBHOOK_SECRET", "")
+        try:
+            event = stripe_gateway.construct_event(payload=request.body, signature_header=sig, secret=secret)
+        except stripe_gateway.StripeError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+
+        event_type = str(event.get("type") or "")
+        obj = ((event.get("data") or {}).get("object") or {})
+        account_id = str(event.get("account") or obj.get("id") or "")
+
+        if event_type == "account.updated" and account_id:
+            pp = ProviderPayoutProfile.objects.filter(stripe_connect_account_id=account_id).first()
+            if pp:
+                derived_status, _ = stripe_gateway.derive_connect_status(obj)
+                if derived_status != pp.stripe_connect_status:
+                    pp.stripe_connect_status = derived_status
+                    pp.save(update_fields=["stripe_connect_status", "updated_at"])
+
+        elif event_type == "transfer.reversed":
+            transfer_id = str(obj.get("id") or "")
+            if transfer_id:
+                WithdrawalRequest.objects.filter(stripe_transfer_id=transfer_id).update(
+                    stripe_transfer_status="REVERSED"
+                )
+
+        elif event_type in {"payout.paid", "payout.failed", "payout.canceled"} and account_id:
+            payout_status_map = {
+                "payout.paid": "PAID",
+                "payout.failed": "FAILED",
+                "payout.canceled": "FAILED",
+            }
+            new_payout_status = payout_status_map[event_type]
+            WithdrawalRequest.objects.filter(
+                provider__payout_profile__stripe_connect_account_id=account_id,
+                stripe_transfer_status="TRANSFERRED",
+                stripe_payout_status__in=["", "PENDING", "IN_TRANSIT"],
+            ).update(stripe_payout_status=new_payout_status)
+
+        return Response({"received": True, "event_type": event_type})
+
+
+class ProviderPayoutProfileMeView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def _get_payout_profile(self, user):
+        profile = ProviderPayoutProfile.objects.filter(user=user).first()
+        if profile is not None:
+            return profile
+        umrah_profile = getattr(user, "provider_profile", None)
+        if umrah_profile is not None:
+            profile = ProviderPayoutProfile.objects.filter(provider=umrah_profile).first()
+            if profile is not None and profile.user_id is None:
+                profile.user = user
+                profile.save(update_fields=["user", "updated_at"])
+            return profile
+        return None
+
+    def get(self, request):
+        if request.user.is_staff or request.user.role == User.Role.ADMIN or not getattr(request.user, "has_provider_record", False):
+            return Response({"detail": "Only accounts with provider capabilities can access this endpoint."}, status=status.HTTP_403_FORBIDDEN)
+
+        payout_profile = self._get_payout_profile(request.user)
         if payout_profile is None:
             return Response({"detail": "Payout profile not configured yet."}, status=status.HTTP_404_NOT_FOUND)
         return Response(ProviderPayoutProfileSerializer(payout_profile).data)
 
     def patch(self, request):
-        if request.user.role != User.Role.PROVIDER:
-            return Response({"detail": "Only providers can access this endpoint."}, status=status.HTTP_403_FORBIDDEN)
+        if request.user.is_staff or request.user.role == User.Role.ADMIN or not getattr(request.user, "has_provider_record", False):
+            return Response({"detail": "Only accounts with provider capabilities can access this endpoint."}, status=status.HTTP_403_FORBIDDEN)
 
-        provider = getattr(request.user, "provider_profile", None)
-        if provider is None:
-            return Response({"detail": "Provider profile not found."}, status=status.HTTP_404_NOT_FOUND)
-
-        payout_profile, _ = ProviderPayoutProfile.objects.get_or_create(
-            provider=provider,
-            defaults={"method": ProviderPayoutProfile.Method.SAUDI_BANK},
-        )
+        umrah_profile = getattr(request.user, "provider_profile", None)
+        payout_profile = self._get_payout_profile(request.user)
+        if payout_profile is None:
+            payout_profile, _ = ProviderPayoutProfile.objects.get_or_create(
+                user=request.user,
+                defaults={
+                    "provider": umrah_profile,
+                    "method": ProviderPayoutProfile.Method.SAUDI_BANK,
+                },
+            )
         serializer = ProviderPayoutProfileSerializer(payout_profile, data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
-        serializer.save(provider=provider)
+        save_kwargs = {"user": request.user}
+        if umrah_profile is not None:
+            save_kwargs["provider"] = umrah_profile
+        serializer.save(**save_kwargs)
         return Response(serializer.data)
 
 
@@ -83,10 +296,8 @@ class PayoutLedgerViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, view
 
         if user.is_staff or user.role == User.Role.ADMIN:
             scoped = queryset
-        elif user.role == User.Role.PROVIDER:
-            scoped = queryset.filter(provider__user=user)
         else:
-            scoped = queryset.none()
+            scoped = queryset.filter(provider__user=user)
 
         status_filter = self.request.query_params.get("status")
         if status_filter:

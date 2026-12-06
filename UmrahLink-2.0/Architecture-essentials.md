@@ -21,3 +21,12 @@ Stripe Connect eligibility & payout countries, regional customer processing-fee 
 - Providers set all prices and discounts without platform minimum or maximum; payment processor limits still apply. Snapshot accepted prices.
 - Unified **8% commission deducted from provider service price** (92% net to provider); separately disclosed customer Stripe processing fees where permitted. USD for new divisions.
 - Preserve existing logo, users, bookings, routes, payment history, working features, and iOS application (out of scope). English/Arabic with full RTL. No implementation or deployment of a phase until explicitly authorized.
+
+
+---
+## Phase 10.2A Addendum — Unified Account Essentials
+2. Three divisions (`Umrah Services`, `Link Learn`, `Link Requests`) with one unified standard user account capable of purchasing across all divisions and applying independently to provide in any combination of divisions; staff privileges remain private at `admin.linkumrah.com`.
+
+
+## Phase 11 Update
+- `FREE_MARKETPLACE_DIRECT_PAYMENTS=True` (0% commission, direct customer-to-provider payments); `CONTRIBUTIONS_LIVE_ENABLED=False` (gated until owner launch readiness); `STRIPE_CONNECT_ENABLED=False`.

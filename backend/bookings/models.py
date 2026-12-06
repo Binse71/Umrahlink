@@ -14,6 +14,7 @@ PLATFORM_FEE_RATE = Decimal("0.08")
 LEGACY_PLATFORM_FEE_RATE = Decimal("0.04")
 PRICING_POLICY_V1_LEGACY = "v1_legacy_4pct_split"
 PRICING_POLICY_V2_PROVIDER_8PCT = "v2_8pct_provider_deducted"
+PRICING_POLICY_V3_FREE_DIRECT = "v3_free_direct"
 PROVIDER_ACCEPTANCE_WINDOW = timedelta(hours=24)
 PUBLIC_REFERENCE_BASE = 71000
 
@@ -34,6 +35,7 @@ class Booking(models.Model):
         RELEASED = "RELEASED", "Released"
         FAILED = "FAILED", "Failed"
         REFUNDED = "REFUNDED", "Refunded"
+        DIRECT_ARRANGEMENT = "DIRECT_ARRANGEMENT", "Direct Arrangement"
 
 
     reference = models.UUIDField(default=uuid.uuid4, editable=False, unique=True)
@@ -87,10 +89,12 @@ class Booking(models.Model):
         return f"Booking<{self.reference}>"
 
     def clean(self):
-        if self.customer.role != User.Role.CUSTOMER:
-            raise ValidationError("Only customers can create bookings.")
-        if self.provider.user.role != User.Role.PROVIDER:
-            raise ValidationError("Booking provider must have provider role.")
+        if self.customer.is_staff or self.customer.role == User.Role.ADMIN:
+            raise ValidationError("Staff accounts cannot create customer bookings.")
+        if self.provider.user.is_staff or self.provider.user.role == User.Role.ADMIN:
+            raise ValidationError("Booking provider cannot be a staff account.")
+        if self.customer_id and self.provider_id and self.customer_id == self.provider.user_id:
+            raise ValidationError("You cannot book your own service.")
         if self.service.provider_id != self.provider_id:
             raise ValidationError("Booking service must belong to selected provider.")
         if self.availability_slot_id:
@@ -112,7 +116,13 @@ class Booking(models.Model):
         if not self.pricing_policy_version:
             self.pricing_policy_version = PRICING_POLICY_V2_PROVIDER_8PCT
 
-        if self.pricing_policy_version == PRICING_POLICY_V1_LEGACY:
+        if self.pricing_policy_version == PRICING_POLICY_V3_FREE_DIRECT:
+            self.platform_fee = Decimal("0.00")
+            self.processing_fee_amount = Decimal("0.00")
+            self.total_amount = Decimal(str(self.subtotal_amount or "0.00")).quantize(Decimal("0.01"))
+            if self.escrow_status == self.EscrowStatus.UNPAID:
+                self.escrow_status = self.EscrowStatus.DIRECT_ARRANGEMENT
+        elif self.pricing_policy_version == PRICING_POLICY_V1_LEGACY:
             # Preserve historical v1 bookings without recalculating agreed totals or fees.
             if not self.platform_fee and self.subtotal_amount:
                 self.platform_fee = (self.subtotal_amount * LEGACY_PLATFORM_FEE_RATE).quantize(Decimal("0.01"))
@@ -142,14 +152,16 @@ class Booking(models.Model):
         return bool(self.provider_completed_confirmed_at and self.customer_completed_confirmed_at)
 
     def can_open_chat(self) -> bool:
+        not_cancelled = self.status not in {
+            self.Status.REJECTED,
+            self.Status.CANCELLED,
+        }
+        if self.pricing_policy_version == PRICING_POLICY_V3_FREE_DIRECT:
+            return self.status != self.Status.REQUESTED and not_cancelled
         valid_escrow = self.escrow_status in {
             self.EscrowStatus.PAID,
             self.EscrowStatus.HELD,
             self.EscrowStatus.RELEASED,
-        }
-        not_cancelled = self.status not in {
-            self.Status.REJECTED,
-            self.Status.CANCELLED,
         }
         return valid_escrow and not_cancelled
 

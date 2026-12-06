@@ -27,3 +27,12 @@ All future phases must enforce the website-wide Islamic imagery policy documente
 - Avoid artificial-looking AI imagery, inaccurate Qur'an/Arabic lettering, and unverified stock/real-person likenesses.
 - User-uploaded profile photos rely on onboarding guidance and manual staff moderation only (no automated facial analysis; no unconsented digital alteration).
 - Preserve the original Umrah Link logo exactly.
+
+
+---
+## Phase 10.2A Addendum — Agent Rules
+Agents must never reintroduce mutually exclusive `CUSTOMER` vs `PROVIDER` account restrictions, must enforce division capabilities via `core.ProviderMembership`, and must preserve staff isolation and self-transaction blocks.
+
+
+## Phase 11 Update
+- Agents must enforce `v3_free_direct` (no platform custody of new service funds, no ledger creation for new bookings, and strict isolation of `PlatformContribution` from service bookings/payouts).

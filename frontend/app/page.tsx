@@ -96,8 +96,8 @@ export default function HomePage() {
               </h1>
               <p className={styles.heroCopy}>
                 {t(
-                  "Pilgrimage support, personal learning and professional expertise — all in one trusted place",
-                  "دعم العمرة والتعلّم الشخصي والخبرة المهنية — في منصة واحدة موثوقة"
+                  "Pilgrimage support, personal learning and professional expertise — free to join, 0% platform commission, direct payments",
+                  "دعم العمرة والتعلّم الشخصي والخبرة المهنية — انضمام مجاني وعمولة منصة 0% ومدفوعات مباشرة"
                 )}
               </p>
               <div className={styles.heroActions}>
@@ -130,7 +130,7 @@ export default function HomePage() {
         <section id="divisions" className={styles.divisionsSection} aria-label={t("Platform divisions", "أقسام المنصة")}>
           <div className="ul-container">
             <div className={styles.divisionsGrid}>
-              <Link href="/marketplace" className={styles.divisionCard}>
+              <Link href="/umrah" className={styles.divisionCard}>
                 <div className={styles.divisionMedia}>
                   <Image
                     src="/images/division-umrah.jpg"
@@ -179,7 +179,7 @@ export default function HomePage() {
                 </div>
               </Link>
 
-              <Link href="#link-requests" className={styles.divisionCard}>
+              <Link href="/requests" className={styles.divisionCard}>
                 <div className={styles.divisionMedia}>
                   <Image
                     src="/images/division-requests.jpg"
@@ -195,7 +195,7 @@ export default function HomePage() {
                     <p className={styles.divisionDesc}>
                       {t("One request, endless possibilities", "طلب واحد، إمكانات لا محدودة")}
                     </p>
-                    <span className={styles.divisionStatus}>{t("Coming soon", "قريباً")}</span>
+                    <span className={styles.divisionStatus}>{t("Live Marketplace", "السوق متاح الآن")}</span>
                   </div>
                   <span className={styles.divisionArrow} aria-hidden="true">
                     <ArrowRight size={18} className="icon-directional" />
@@ -423,9 +423,39 @@ export default function HomePage() {
                   )}
                 </p>
               </div>
-              <Link href="/signup/provider" className={`ul-btn ${styles.recruitBtn}`}>
+              <Link href="/become-provider" className={`ul-btn ${styles.recruitBtn}`}>
                 <span>{t("Become a Provider", "انضم كمزود خدمة")}</span>
                 <ArrowRight size={16} className="icon-directional" aria-hidden="true" />
+              </Link>
+            </div>
+
+            <div
+              style={{
+                marginTop: 20,
+                padding: "18px 24px",
+                borderRadius: 12,
+                border: "1px solid var(--ul-border)",
+                background: "#ffffff",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: 16,
+                flexWrap: "wrap",
+              }}
+            >
+              <div>
+                <strong style={{ fontSize: 15, color: "#1d1d1f" }}>
+                  {t("Help us keep Umrah Link free", "ساعدنا في إبقاء عمرة لينك مجانياً")}
+                </strong>
+                <p style={{ margin: "4px 0 0", fontSize: 14, color: "var(--ul-muted)" }}>
+                  {t(
+                    "0% commission marketplace — supported voluntarily by our community.",
+                    "سوق بعمولة 0% — مدعوم طوعياً من مجتمعنا."
+                  )}
+                </p>
+              </div>
+              <Link href="/support-us?returnTo=/" className="ul-btn ul-btn-outline ul-btn-sm">
+                {t("Support Umrah Link", "ادعم عمرة لينك")}
               </Link>
             </div>
           </div>

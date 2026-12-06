@@ -19,6 +19,12 @@ frontend/tsconfig.tsbuildinfo
 # Env
 .env
 .env.*
+!.env.example
+!.env.*.example
 
 # Local Netlify folder
 .netlify
+
+# Private archives & local scratch outputs
+UmrahLink-iOS-Xcode.zip
+ad_output/

@@ -28,6 +28,7 @@ class MeetLinkSerializer(serializers.Serializer):
 
 class GoogleConnectCodeSerializer(serializers.Serializer):
     code = serializers.CharField(max_length=1000, required=False, allow_blank=True, default="")
+    state = serializers.CharField(max_length=256, required=False, allow_blank=True, default="")
 
 
 class TeacherGoogleStatusView(APIView):
@@ -54,12 +55,19 @@ class TeacherGoogleConnectView(APIView):
         serializer = GoogleConnectCodeSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         code = serializer.validated_data.get("code", "").strip()
+        state = serializer.validated_data.get("state", "").strip()
         try:
             if not code:
                 url = build_google_oauth_url(teacher)
                 return Response({"authorization_url": url})
-            auth = connect_google_oauth_code(teacher=teacher, code=code)
-            return Response({"is_connected": auth.is_connected, "connected_at": auth.connected_at})
+            auth = connect_google_oauth_code(teacher=teacher, code=code, state=state)
+            return Response(
+                {
+                    "is_connected": auth.is_connected,
+                    "google_email": auth.google_email,
+                    "connected_at": auth.connected_at,
+                }
+            )
         except BookingError as exc:
             return Response({"detail": str(exc)}, status=exc.status_code)
 

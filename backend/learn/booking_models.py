@@ -36,6 +36,7 @@ class DeliveryStatus(models.TextChoices):
 
 class LearnPaymentStatus(models.TextChoices):
     NOT_REQUIRED = "NOT_REQUIRED", "Not Required"
+    DIRECT_PAYMENT = "DIRECT_PAYMENT", "Direct Payment"
     AWAITING_PAYMENT = "AWAITING_PAYMENT", "Awaiting Payment"
     PAID = "PAID", "Paid"
     PARTIALLY_REFUNDED = "PARTIALLY_REFUNDED", "Partially Refunded"
@@ -121,6 +122,11 @@ class LessonBooking(models.Model):
         max_length=32,
         choices=LearnPaymentStatus.choices,
         default=LearnPaymentStatus.AWAITING_PAYMENT,
+        db_index=True,
+    )
+    pricing_policy_version = models.CharField(
+        max_length=32,
+        default="v2_8pct_provider_deducted",
         db_index=True,
     )
     settlement_status = models.CharField(

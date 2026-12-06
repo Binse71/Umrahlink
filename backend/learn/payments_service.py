@@ -75,6 +75,11 @@ def initiate_booking_checkout(
     expire_overdue_bookings(teacher=booking.teacher, student=student, now=now)
     booking.refresh_from_db()
 
+    if booking.pricing_policy_version == "v3_free_direct" or booking.payment_status == LearnPaymentStatus.DIRECT_PAYMENT:
+        raise BookingValidationError(
+            "Payments for new Link Learn lessons are arranged directly between student and teacher."
+        )
+
     if booking.is_trial or booking.package_purchase_id:
         raise BookingValidationError("This booking does not require separate checkout payment.")
 
@@ -143,6 +148,10 @@ def initiate_package_checkout(
 ) -> dict:
     if package.student_id != student.id:
         raise BookingPermissionError("Only the package owner can initiate payment.")
+    if package.pricing_policy_version == "v3_free_direct" or package.payment_status == PackagePaymentStatus.DIRECT_PAYMENT:
+        raise BookingValidationError(
+            "Payments for new Link Learn packages are arranged directly between student and teacher."
+        )
     if package.status != PackageStatus.PENDING_PAYMENT or package.payment_status != PackagePaymentStatus.AWAITING_PAYMENT:
         raise BookingConflictError(f"Package cannot be paid in status {package.status}.")
 

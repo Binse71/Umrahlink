@@ -7,7 +7,7 @@ import { FormEvent, useEffect, useMemo, useState } from "react";
 import AppTopNav from "@/components/AppTopNav";
 import { useLanguage } from "@/components/LanguageProvider";
 import { Dispute, addDisputeEvidence, addDisputeEvidenceUpload, getDispute, getErrorMessage, getMe, logout } from "@/lib/api";
-import { clearAuth, getAuthToken, setStoredUser } from "@/lib/auth-client";
+import { buildSignInUrl, clearAuth, getAuthToken, setStoredUser } from "@/lib/auth-client";
 import { withLocale } from "@/lib/i18n";
 
 function pretty(value: string) {
@@ -42,7 +42,7 @@ export default function DisputeDetailsPage() {
 
       const token = getAuthToken();
       if (!token) {
-        router.replace("/signin");
+        router.replace(buildSignInUrl());
         return;
       }
 

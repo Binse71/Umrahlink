@@ -52,3 +52,16 @@ Inventory current schema and migration graph; backup and restore-test; add nulla
 - `LedgerEntry`: append-only (`save()` update and `delete()` blocked with `ValidationError`), `provider`, `division`, `order_reference`, `entry_type`, `balance_bucket`, `amount`, `currency`, unique `idempotency_key`.
 - `WithdrawalRequest`: `provider`, `division`, `amount`, `status`, unique `idempotency_key`, `reviewed_by`, `reviewed_at`, `paid_at`.
 - `UserTwoFactorConfig` & `SecurityAuditEvent`: stdlib TOTP `secret_key`, `is_enabled`, `is_mandatory`, `verified_at`, and immutable security/financial audit events.
+
+
+---
+## Phase 10.2A Addendum — Schema Changes
+- `accounts_user.active_workspace_mode`: `VARCHAR(20)` (`CUSTOMER` | `PROVIDER`, default `CUSTOMER`), reversible migration `accounts/0004_unified_account_workspace.py`.
+- `core_providermembership`: unlocked for all standard non-staff users; `SUSPENDED` and `APPROVED` enforced per division.
+
+
+## Phase 11 Update — Schema Additions
+- `bookings.Booking`: added `DIRECT_ARRANGEMENT` escrow status and `v3_free_direct` pricing policy (`bookings/0010`).
+- `learn.LessonBooking` & `learn.PackagePurchase`: added `DIRECT_PAYMENT` status and `pricing_policy_version` (`learn/0009`).
+- `requests_div.RequestOrder`: added `DIRECT_PAYMENT` status and `pricing_policy_version` (`requests_div/0002`).
+- `core.UserTwoFactorConfig`: added `recovery_codes_hashes`; `core.PlatformContribution`: new isolated contribution model (`core/0008`).

@@ -104,21 +104,35 @@ class MeView(APIView):
     def get(self, request):
         return Response(UserSerializer(request.user).data)
 
+    def patch(self, request):
+        user = request.user
+        allowed_fields = ("first_name", "last_name", "phone_number")
+        updated_fields = []
+        for field in allowed_fields:
+            if field in request.data:
+                val = str(request.data.get(field) or "").strip()
+                setattr(user, field, val)
+                updated_fields.append(field)
+        if updated_fields:
+            updated_fields.append("updated_at")
+            user.save(update_fields=updated_fields)
+        return Response(UserSerializer(user).data)
+
 
 class ProviderProfileMeView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
-        if request.user.role != User.Role.PROVIDER:
-            return Response({"detail": "Only providers can access this endpoint."}, status=status.HTTP_403_FORBIDDEN)
+        if request.user.is_staff or request.user.role == User.Role.ADMIN:
+            return Response({"detail": "Staff accounts do not hold provider profiles."}, status=status.HTTP_403_FORBIDDEN)
         profile = getattr(request.user, "provider_profile", None)
         if profile is None:
             return Response({"detail": "Provider profile not found."}, status=status.HTTP_404_NOT_FOUND)
         return Response(ProviderProfileSerializer(profile, context={"request": request}).data)
 
     def patch(self, request):
-        if request.user.role != User.Role.PROVIDER:
-            return Response({"detail": "Only providers can access this endpoint."}, status=status.HTTP_403_FORBIDDEN)
+        if request.user.is_staff or request.user.role == User.Role.ADMIN:
+            return Response({"detail": "Staff accounts do not hold provider profiles."}, status=status.HTTP_403_FORBIDDEN)
         profile = getattr(request.user, "provider_profile", None)
         if profile is None:
             return Response({"detail": "Provider profile not found."}, status=status.HTTP_404_NOT_FOUND)
@@ -129,6 +143,37 @@ class ProviderProfileMeView(APIView):
         return Response(serializer.data)
 
 
+class RegisterUnifiedView(APIView):
+    permission_classes = [AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "auth"
+
+    def post(self, request):
+        serializer = CustomerRegisterSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        user = serializer.save()
+        requested_mode = str(request.data.get("workspace_mode") or "").strip().upper()
+        if requested_mode == User.WorkspaceMode.PROVIDER:
+            user.active_workspace_mode = User.WorkspaceMode.PROVIDER
+            user.save(update_fields=["active_workspace_mode", "updated_at"])
+        login(request, user)
+        return Response(auth_payload(user), status=status.HTTP_201_CREATED)
+
+
+class WorkspaceModeView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def patch(self, request):
+        if request.user.is_staff or request.user.role == User.Role.ADMIN:
+            return Response({"detail": "Staff accounts cannot switch public workspace modes."}, status=status.HTTP_403_FORBIDDEN)
+        mode = str(request.data.get("active_workspace_mode") or "").strip().upper()
+        if mode not in (User.WorkspaceMode.CUSTOMER, User.WorkspaceMode.PROVIDER):
+            return Response({"detail": "Workspace mode must be CUSTOMER or PROVIDER."}, status=status.HTTP_400_BAD_REQUEST)
+        request.user.active_workspace_mode = mode
+        request.user.save(update_fields=["active_workspace_mode", "updated_at"])
+        return Response(UserSerializer(request.user).data)
+
+
 class LoginView(APIView):
     permission_classes = [AllowAny]
     throttle_classes = [ScopedRateThrottle]
@@ -136,10 +181,10 @@ class LoginView(APIView):
     expected_role = None
 
     def validate_role(self, authenticated_user):
-        if self.expected_role and authenticated_user.role != self.expected_role:
-            role_name = self.expected_role.lower()
+        # Standard accounts (CUSTOMER/PROVIDER) are unified; only block staff/admin from public-only portals if needed.
+        if self.expected_role and (authenticated_user.is_staff or authenticated_user.role == User.Role.ADMIN):
             return Response(
-                {"detail": f"This account is not a {role_name} account."},
+                {"detail": "Staff accounts must sign in through the private staff portal."},
                 status=status.HTTP_403_FORBIDDEN,
             )
         return None

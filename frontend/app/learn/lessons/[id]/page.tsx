@@ -1,14 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { useParams } from "next/navigation";
-import { FormEvent, useCallback, useEffect, useState } from "react";
+import { useParams, useSearchParams } from "next/navigation";
+import { FormEvent, Suspense, useCallback, useEffect, useState } from "react";
 
 import AppTopNav from "@/components/AppTopNav";
 import { useLanguage } from "@/components/LanguageProvider";
 import SiteFooter from "@/components/SiteFooter";
 import { getAuthToken } from "@/lib/auth-client";
 import { withLocale } from "@/lib/i18n";
+import { resolveReturnPath } from "@/lib/navigation";
 import {
   LearnClassroomData,
   checkInLearnBooking,
@@ -20,11 +21,13 @@ import {
 } from "@/lib/learn-api";
 import styles from "../../learn.module.css";
 
-export default function LearnClassroomPage() {
+function LearnClassroomInner() {
   const params = useParams<{ id: string }>();
+  const searchParams = useSearchParams();
   const { locale } = useLanguage();
   const t = (en: string, ar: string) => withLocale(locale, en, ar);
   const isArabic = locale === "ar";
+  const backHref = resolveReturnPath(searchParams, "/learn/bookings", "/dashboard/learn/student", `/learn/lessons/${params?.id || ""}`);
 
   const [classroom, setClassroom] = useState<LearnClassroomData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -174,7 +177,7 @@ export default function LearnClassroomPage() {
       <main className={styles.sectionCompact}>
         <div style={{ padding: "36px 0 64px", maxWidth: 880, margin: "0 auto" }}>
           <div style={{ marginBottom: 20 }}>
-            <Link href="/learn/bookings" style={{ color: "#06452F", fontWeight: 600, fontSize: 14 }}>
+            <Link href={backHref} style={{ color: "#06452F", fontWeight: 600, fontSize: 14 }}>
               ← {t("Back to Link Learn Bookings", "العودة إلى حجوزات لينك ليرن")}
             </Link>
           </div>
@@ -383,5 +386,13 @@ export default function LearnClassroomPage() {
       </main>
       <SiteFooter />
     </div>
+  );
+}
+
+export default function LearnClassroomPage() {
+  return (
+    <Suspense fallback={<div className={styles.learnShell} />}>
+      <LearnClassroomInner />
+    </Suspense>
   );
 }

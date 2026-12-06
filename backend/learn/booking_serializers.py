@@ -85,6 +85,7 @@ class LessonBookingSerializer(serializers.ModelSerializer):
             "booking_status",
             "delivery_status",
             "payment_status",
+            "pricing_policy_version",
             "settlement_status",
             "dispute_status",
             "start_utc",

@@ -248,6 +248,31 @@ class TeacherOnboardingSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError("Enter a valid IANA timezone (e.g., UTC, Africa/Cairo, Europe/London).") from exc
         return tz
 
+    def validate_phone_contact(self, value):
+        from core.intl_data import normalize_e164_phone
+        try:
+            return normalize_e164_phone(value)
+        except ValueError as exc:
+            raise serializers.ValidationError(str(exc)) from exc
+
+    def validate_spoken_languages(self, value):
+        from core.intl_data import normalize_string_list
+        if not isinstance(value, list):
+            raise serializers.ValidationError("Spoken languages must be a list.")
+        try:
+            return normalize_string_list(value, max_items=20, max_len=60)
+        except ValueError as exc:
+            raise serializers.ValidationError(str(exc)) from exc
+
+    def validate_specialisations(self, value):
+        from core.intl_data import normalize_string_list
+        if not isinstance(value, list):
+            raise serializers.ValidationError("Specialisations must be a list.")
+        try:
+            return normalize_string_list(value, max_items=25, max_len=60, block_contact_abuse=True)
+        except ValueError as exc:
+            raise serializers.ValidationError(str(exc)) from exc
+
 
 class TeacherOfferManageSerializer(serializers.ModelSerializer):
     category_slug = serializers.SlugRelatedField(

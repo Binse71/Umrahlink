@@ -65,13 +65,11 @@ class ProviderMembershipViewSet(mixins.ListModelMixin, mixins.CreateModelMixin, 
         user = self.request.user
         if user.is_staff or user.role == User.Role.ADMIN:
             return ProviderMembership.objects.all()
-        if user.role == User.Role.PROVIDER:
-            return ProviderMembership.objects.filter(user=user)
-        return ProviderMembership.objects.none()
+        return ProviderMembership.objects.filter(user=user)
 
     def perform_create(self, serializer):
-        if self.request.user.role != User.Role.PROVIDER:
-            raise PermissionDenied("Only provider accounts can apply for division memberships.")
+        if self.request.user.is_staff or self.request.user.role == User.Role.ADMIN:
+            raise PermissionDenied("Staff accounts cannot hold public division memberships.")
         division = serializer.validated_data["division"]
         if ProviderMembership.objects.filter(user=self.request.user, division=division).exists():
             raise ValidationError("You already have a membership application for this division.")
@@ -86,13 +84,11 @@ class VerificationSubmissionViewSet(mixins.ListModelMixin, mixins.CreateModelMix
         user = self.request.user
         if user.is_staff or user.role == User.Role.ADMIN:
             return VerificationSubmission.objects.select_related("membership", "document")
-        if user.role == User.Role.PROVIDER:
-            return VerificationSubmission.objects.select_related("membership", "document").filter(membership__user=user)
-        return VerificationSubmission.objects.none()
+        return VerificationSubmission.objects.select_related("membership", "document").filter(membership__user=user)
 
     def perform_create(self, serializer):
-        if self.request.user.role != User.Role.PROVIDER:
-            raise PermissionDenied("Only providers can submit verification applications.")
+        if self.request.user.is_staff or self.request.user.role == User.Role.ADMIN:
+            raise PermissionDenied("Staff accounts cannot submit public provider verifications.")
         membership = serializer.validated_data["membership"]
         if membership.user_id != self.request.user.id:
             raise PermissionDenied("You can only submit verification for your own division membership.")
@@ -248,9 +244,7 @@ class LedgerEntryViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
         user = self.request.user
         if user.is_staff or user.role == User.Role.ADMIN:
             return LedgerEntry.objects.all()
-        if user.role == User.Role.PROVIDER:
-            return LedgerEntry.objects.filter(provider=user)
-        return LedgerEntry.objects.none()
+        return LedgerEntry.objects.filter(provider=user)
 
 
 class WithdrawalRequestViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.GenericViewSet):
@@ -261,13 +255,11 @@ class WithdrawalRequestViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin,
         user = self.request.user
         if user.is_staff or user.role == User.Role.ADMIN:
             return WithdrawalRequest.objects.all()
-        if user.role == User.Role.PROVIDER:
-            return WithdrawalRequest.objects.filter(provider=user)
-        return WithdrawalRequest.objects.none()
+        return WithdrawalRequest.objects.filter(provider=user)
 
     def create(self, request):
-        if request.user.role != User.Role.PROVIDER:
-            raise PermissionDenied("Only providers can request withdrawals.")
+        if request.user.is_staff or request.user.role == User.Role.ADMIN:
+            raise PermissionDenied("Staff accounts cannot request provider withdrawals.")
         division = str(request.data.get("division") or "").strip().upper()
         idempotency_key = str(request.data.get("idempotency_key") or "").strip()
         if not idempotency_key:
@@ -352,7 +344,18 @@ class TwoFactorVerifyView(APIView):
         cfg.is_enabled = True
         cfg.verified_at = timezone.now()
         cfg.last_verified_step = verified_step
-        cfg.save(update_fields=["is_enabled", "verified_at", "last_verified_step", "updated_at"])
+        recovery_codes = []
+        if not cfg.recovery_codes_hashes:
+            import hashlib
+            import secrets
+
+            hashes = []
+            for _ in range(8):
+                raw_code = f"{secrets.token_hex(2).upper()}-{secrets.token_hex(2).upper()}"
+                recovery_codes.append(raw_code)
+                hashes.append(hashlib.sha256(raw_code.encode("utf-8")).hexdigest())
+            cfg.recovery_codes_hashes = hashes
+        cfg.save(update_fields=["is_enabled", "verified_at", "last_verified_step", "recovery_codes_hashes", "updated_at"])
         SecurityAuditEvent.objects.create(
             actor=request.user,
             action="2FA_ENABLED",
@@ -360,7 +363,10 @@ class TwoFactorVerifyView(APIView):
             target_id=str(request.user.id),
             ip_address=_client_ip(request),
         )
-        return Response({"detail": "Two-factor authentication enabled.", "is_enabled": True})
+        payload = {"detail": "Two-factor authentication enabled.", "is_enabled": True}
+        if recovery_codes:
+            payload["recovery_codes"] = recovery_codes
+        return Response(payload)
 
 
 class SessionRevokeView(APIView):

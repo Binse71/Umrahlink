@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useParams } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useParams, useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import { BadgeCheck, Calendar, Globe, MapPin, Star } from "lucide-react";
 
 import AppTopNav from "@/components/AppTopNav";
@@ -20,6 +20,7 @@ import {
 } from "@/lib/api";
 import { getStoredUser } from "@/lib/auth-client";
 import { withLocale } from "@/lib/i18n";
+import { resolveReturnPath, withReturnTo } from "@/lib/navigation";
 import styles from "./provider.module.css";
 
 function serviceTypeLabel(serviceType: string, t: (enText: string, arText: string) => string) {
@@ -28,11 +29,14 @@ function serviceTypeLabel(serviceType: string, t: (enText: string, arText: strin
   return t("Umrah Assistant", "مساعد عمرة");
 }
 
-export default function ProviderDetailsPage() {
+function ProviderDetailsInner() {
   const params = useParams<{ id: string }>();
+  const searchParams = useSearchParams();
   const { locale } = useLanguage();
   const t = (enText: string, arText: string) => withLocale(locale, enText, arText);
   const providerId = useMemo(() => Number.parseInt(params.id ?? "", 10), [params.id]);
+  const currentProviderPath = `/providers/${Number.isNaN(providerId) ? "" : providerId}`;
+  const backHref = resolveReturnPath(searchParams, "/marketplace", "/umrah", currentProviderPath);
   const viewer = useMemo(() => getStoredUser(), []);
 
   const [provider, setProvider] = useState<ProviderProfile | null>(null);
@@ -86,7 +90,7 @@ export default function ProviderDetailsPage() {
 
       <main className={`ul-container ${styles.main}`}>
         <div className={styles.breadcrumb}>
-          <Link href="/marketplace">{t("Umrah Services Marketplace", "سوق خدمات العمرة")}</Link>
+          <Link href={backHref}>{t("Umrah Services Marketplace", "سوق خدمات العمرة")}</Link>
           <span style={{ marginInline: "0.5rem" }}>/</span>
           <span>{provider ? provider.professional_name : t("Provider Profile", "ملف المزود")}</span>
         </div>
@@ -100,7 +104,7 @@ export default function ProviderDetailsPage() {
             <h2>{t("Provider unavailable", "المزود غير متاح")}</h2>
             <p>{t("We could not load this provider profile right now", "تعذر تحميل ملف المزود في الوقت الحالي")}</p>
             <div style={{ marginTop: "1rem" }}>
-              <Link href="/marketplace" className="ul-btn ul-btn-outline ul-btn-sm">
+              <Link href={backHref} className="ul-btn ul-btn-outline ul-btn-sm">
                 {t("Back to Marketplace", "العودة إلى السوق")}
               </Link>
             </div>
@@ -175,7 +179,7 @@ export default function ProviderDetailsPage() {
                           <div>
                             <p className={styles.serviceType}>{serviceTypeLabel(svc.service_type, t)}</p>
                             <h3 className={styles.serviceTitle}>
-                              <Link href={`/services/${svc.id}`}>{svc.title}</Link>
+                              <Link href={withReturnTo(`/services/${svc.id}`, currentProviderPath)}>{svc.title}</Link>
                             </h3>
                             <p className={styles.serviceMeta}>
                               {svc.city_scope === "MAKKAH" ? t("Makkah", "مكة") : t("Madinah", "المدينة")} · {svc.duration_hours}h
@@ -252,5 +256,13 @@ export default function ProviderDetailsPage() {
 
       <SiteFooter />
     </div>
+  );
+}
+
+export default function ProviderDetailsPage() {
+  return (
+    <Suspense fallback={<div className={styles.page} />}>
+      <ProviderDetailsInner />
+    </Suspense>
   );
 }

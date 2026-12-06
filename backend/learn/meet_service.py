@@ -109,6 +109,18 @@ def is_google_oauth_configured() -> bool:
     )
 
 
+def build_google_oauth_state(teacher: TeacherProfile) -> str:
+    payload = f"teacher:{teacher.id}"
+    sig = hmac.new(_get_encryption_key_bytes(), payload.encode("utf-8"), hashlib.sha256).hexdigest()[:24]
+    return f"{payload}:{sig}"
+
+
+def validate_google_oauth_state(teacher: TeacherProfile, state: str) -> None:
+    expected = build_google_oauth_state(teacher)
+    if not state or not hmac.compare_digest(state.strip(), expected):
+        raise BookingValidationError("Invalid or mismatched Google OAuth state parameter.")
+
+
 def build_google_oauth_url(teacher: TeacherProfile) -> str:
     if not is_google_oauth_configured():
         raise BookingValidationError(
@@ -121,14 +133,17 @@ def build_google_oauth_url(teacher: TeacherProfile) -> str:
         "scope": "https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/userinfo.email",
         "access_type": "offline",
         "prompt": "consent",
-        "state": f"teacher:{teacher.id}",
+        "state": build_google_oauth_state(teacher),
     }
     return f"https://accounts.google.com/o/oauth2/v2/auth?{urlencode(params)}"
 
 
-def connect_google_oauth_code(*, teacher: TeacherProfile, code: str) -> TeacherGoogleAuth:
+def connect_google_oauth_code(*, teacher: TeacherProfile, code: str, state: str = "") -> TeacherGoogleAuth:
     if not is_google_oauth_configured():
         raise BookingValidationError("Google Calendar OAuth is not configured on this server.")
+    if state:
+        validate_google_oauth_state(teacher, state)
+
     payload = urlencode(
         {
             "code": code,
@@ -150,9 +165,23 @@ def connect_google_oauth_code(*, teacher: TeacherProfile, code: str) -> TeacherG
     if not refresh_token:
         raise BookingValidationError("Google did not return a refresh token; please re-consent with offline access.")
 
+    google_email = ""
+    access_token = token_data.get("access_token", "")
+    if access_token:
+        try:
+            u_req = Request("https://www.googleapis.com/oauth2/v2/userinfo", method="GET")
+            u_req.add_header("Authorization", f"Bearer {access_token}")
+            with urlopen(u_req, timeout=10) as u_resp:
+                u_data = json.loads(u_resp.read().decode("utf-8"))
+                google_email = str(u_data.get("email") or "").strip()
+        except Exception:
+            google_email = ""
+
     auth, _ = TeacherGoogleAuth.objects.get_or_create(teacher=teacher)
     auth.encrypted_refresh_token = encrypt_google_token(refresh_token)
     auth.scopes = str(token_data.get("scope", "")).split()
+    if google_email:
+        auth.google_email = google_email
     auth.is_connected = True
     auth.connected_at = dj_timezone.now()
     auth.revoked_at = None
@@ -196,20 +225,7 @@ def set_manual_meet_link(*, booking: LessonBooking, teacher_user, meet_url: str)
     return meeting
 
 
-def provision_google_calendar_meet(*, booking: LessonBooking, teacher_user) -> LessonMeeting:
-    if booking.teacher.user_id != teacher_user.id:
-        raise BookingPermissionError("Only the assigned teacher can provision a Google Meet link.")
-    if booking.booking_status != BookingStatus.CONFIRMED:
-        raise BookingConflictError("Meeting links can only be provisioned for confirmed lessons.")
-    if not is_google_oauth_configured():
-        raise BookingValidationError(
-            "Google Calendar OAuth is not configured on this server; attach a verified https://meet.google.com/... link instead."
-        )
-
-    auth = TeacherGoogleAuth.objects.filter(teacher=booking.teacher, is_connected=True).first()
-    if not auth or not auth.encrypted_refresh_token:
-        raise BookingValidationError("Please connect your Google Calendar first or attach a manual Google Meet link.")
-
+def _refresh_google_access_token(auth: TeacherGoogleAuth) -> str:
     refresh_token = decrypt_google_token(auth.encrypted_refresh_token)
     token_payload = urlencode(
         {
@@ -225,7 +241,34 @@ def provision_google_calendar_meet(*, booking: LessonBooking, teacher_user) -> L
         with urlopen(token_req, timeout=15) as resp:
             access_token = json.loads(resp.read().decode("utf-8")).get("access_token", "")
     except HTTPError as exc:
+        if exc.code in (400, 401):
+            auth.is_connected = False
+            auth.revoked_at = dj_timezone.now()
+            auth.save(update_fields=["is_connected", "revoked_at", "updated_at"])
+            raise BookingValidationError(
+                "Google Calendar access expired or was revoked. Reconnect Google Calendar or attach a manual Meet link."
+            ) from exc
         raise BookingValidationError(f"Failed to refresh Google access token (HTTP {exc.code}).") from exc
+    if not access_token:
+        raise BookingValidationError("Google did not return an access token.")
+    return access_token
+
+
+def provision_google_calendar_meet(*, booking: LessonBooking, teacher_user) -> LessonMeeting:
+    if booking.teacher.user_id != teacher_user.id:
+        raise BookingPermissionError("Only the assigned teacher can provision a Google Meet link.")
+    if booking.booking_status != BookingStatus.CONFIRMED:
+        raise BookingConflictError("Meeting links can only be provisioned for confirmed lessons.")
+    if not is_google_oauth_configured():
+        raise BookingValidationError(
+            "Google Calendar OAuth is not configured on this server; attach a verified https://meet.google.com/... link instead."
+        )
+
+    auth = TeacherGoogleAuth.objects.filter(teacher=booking.teacher, is_connected=True).first()
+    if not auth or not auth.encrypted_refresh_token:
+        raise BookingValidationError("Please connect your Google Calendar first or attach a manual Google Meet link.")
+
+    access_token = _refresh_google_access_token(auth)
 
     event_body = json.dumps(
         {
@@ -251,7 +294,13 @@ def provision_google_calendar_meet(*, booking: LessonBooking, teacher_user) -> L
         with urlopen(cal_req, timeout=15) as resp:
             event_data = json.loads(resp.read().decode("utf-8"))
     except HTTPError as exc:
-        raise BookingValidationError(f"Google Calendar event creation failed (HTTP {exc.code}).") from exc
+        meeting_err, _ = LessonMeeting.objects.get_or_create(booking=booking)
+        meeting_err.status = LessonMeeting.Status.FAILED
+        meeting_err.last_error = f"Google Calendar API HTTP {exc.code}"
+        meeting_err.save(update_fields=["status", "last_error", "updated_at"])
+        raise BookingValidationError(
+            f"Google Calendar event creation failed (HTTP {exc.code}). You can attach a manual Google Meet link instead."
+        ) from exc
 
     hangout_link = validate_google_meet_url(event_data.get("hangoutLink") or "")
     meeting, _ = LessonMeeting.objects.get_or_create(booking=booking)
@@ -263,6 +312,61 @@ def provision_google_calendar_meet(*, booking: LessonBooking, teacher_user) -> L
     meeting.last_error = ""
     meeting.save()
     return meeting
+
+
+def update_google_calendar_event(*, booking: LessonBooking) -> None:
+    meeting = getattr(booking, "meeting", None)
+    if not meeting or not meeting.google_event_id or not is_google_oauth_configured():
+        return
+    auth = TeacherGoogleAuth.objects.filter(teacher=booking.teacher, is_connected=True).first()
+    if not auth or not auth.encrypted_refresh_token:
+        return
+    try:
+        access_token = _refresh_google_access_token(auth)
+        body = json.dumps(
+            {
+                "start": {"dateTime": booking.start_utc.isoformat(), "timeZone": "UTC"},
+                "end": {"dateTime": booking.end_utc.isoformat(), "timeZone": "UTC"},
+            }
+        ).encode("utf-8")
+        req = Request(
+            f"https://www.googleapis.com/calendar/v3/calendars/primary/events/{meeting.google_event_id}",
+            data=body,
+            method="PATCH",
+        )
+        req.add_header("Authorization", f"Bearer {access_token}")
+        req.add_header("Content-Type", "application/json")
+        with urlopen(req, timeout=15):
+            pass
+        if meeting.last_error:
+            meeting.last_error = ""
+            meeting.save(update_fields=["last_error", "updated_at"])
+    except Exception as exc:
+        meeting.last_error = f"Calendar reschedule sync failed: {exc}"[:250]
+        meeting.save(update_fields=["last_error", "updated_at"])
+
+
+def cancel_google_calendar_event(*, booking: LessonBooking) -> None:
+    meeting = getattr(booking, "meeting", None)
+    if not meeting or not meeting.google_event_id or not is_google_oauth_configured():
+        return
+    auth = TeacherGoogleAuth.objects.filter(teacher=booking.teacher, is_connected=True).first()
+    if not auth or not auth.encrypted_refresh_token:
+        return
+    try:
+        access_token = _refresh_google_access_token(auth)
+        req = Request(
+            f"https://www.googleapis.com/calendar/v3/calendars/primary/events/{meeting.google_event_id}",
+            method="DELETE",
+        )
+        req.add_header("Authorization", f"Bearer {access_token}")
+        with urlopen(req, timeout=15):
+            pass
+        meeting.last_error = ""
+        meeting.save(update_fields=["last_error", "updated_at"])
+    except Exception as exc:
+        meeting.last_error = f"Calendar cancel sync failed: {exc}"[:250]
+        meeting.save(update_fields=["last_error", "updated_at"])
 
 
 def get_classroom_payload(*, booking: LessonBooking, user, now: datetime | None = None) -> dict:

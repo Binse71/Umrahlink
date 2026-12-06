@@ -23,9 +23,7 @@ class BookingThreadViewSet(viewsets.ModelViewSet):
 
         if user.is_staff or user.role == User.Role.ADMIN:
             return queryset
-        if user.role == User.Role.PROVIDER:
-            return queryset.filter(provider__user=user)
-        return queryset.filter(customer=user)
+        return (queryset.filter(provider__user=user) | queryset.filter(customer=user)).distinct()
 
     def create(self, request, *args, **kwargs):
         serializer = self.get_serializer(data=request.data)
@@ -71,10 +69,8 @@ class MessageViewSet(viewsets.ModelViewSet):
 
         if user.is_staff or user.role == User.Role.ADMIN:
             filtered = queryset
-        elif user.role == User.Role.PROVIDER:
-            filtered = queryset.filter(thread__provider__user=user)
         else:
-            filtered = queryset.filter(thread__customer=user)
+            filtered = (queryset.filter(thread__provider__user=user) | queryset.filter(thread__customer=user)).distinct()
 
         thread_id = self.request.query_params.get("thread")
         if thread_id:

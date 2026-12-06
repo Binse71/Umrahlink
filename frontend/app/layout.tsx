@@ -1,9 +1,15 @@
 import type { Metadata } from "next";
-import { IBM_Plex_Sans_Arabic } from "next/font/google";
+import { IBM_Plex_Sans_Arabic, Inter } from "next/font/google";
 import HeaderScrollState from "@/components/HeaderScrollState";
 import { LanguageProvider } from "@/components/LanguageProvider";
 import "./globals.css";
 import "./premium.css";
+
+const inter = Inter({
+  subsets: ["latin"],
+  variable: "--font-inter",
+  weight: ["400", "500", "600", "700"]
+});
 
 const arabic = IBM_Plex_Sans_Arabic({
   subsets: ["arabic"],
@@ -32,7 +38,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" dir="ltr">
+    <html lang="en" dir="ltr" className={`${inter.variable} ${arabic.variable}`}>
       <body className={arabic.variable}>
         <HeaderScrollState />
         <LanguageProvider>{children}</LanguageProvider>

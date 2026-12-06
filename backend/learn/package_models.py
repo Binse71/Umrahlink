@@ -16,6 +16,7 @@ class PackageStatus(models.TextChoices):
 
 
 class PackagePaymentStatus(models.TextChoices):
+    DIRECT_PAYMENT = "DIRECT_PAYMENT", "Direct Payment"
     AWAITING_PAYMENT = "AWAITING_PAYMENT", "Awaiting Payment"
     PAID = "PAID", "Paid"
     PARTIALLY_REFUNDED = "PARTIALLY_REFUNDED", "Partially Refunded"
@@ -57,6 +58,11 @@ class PackagePurchase(models.Model):
         max_length=24,
         choices=PackagePaymentStatus.choices,
         default=PackagePaymentStatus.AWAITING_PAYMENT,
+        db_index=True,
+    )
+    pricing_policy_version = models.CharField(
+        max_length=32,
+        default="v2_8pct_provider_deducted",
         db_index=True,
     )
     total_lessons = models.PositiveSmallIntegerField()

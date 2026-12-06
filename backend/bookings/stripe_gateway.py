@@ -62,6 +62,7 @@ def _request_form(
     path: str,
     payload: Optional[dict[str, Any]] = None,
     query: Optional[dict[str, Any]] = None,
+    idempotency_key: Optional[str] = None,
 ) -> dict[str, Any]:
     _require_configuration()
     base_url = resolve_api_base_url()
@@ -78,6 +79,8 @@ def _request_form(
         "Authorization": f"Bearer {settings.STRIPE_SECRET_KEY}",
         "Accept": "application/json",
     }
+    if idempotency_key:
+        headers["Idempotency-Key"] = idempotency_key
     if data is not None:
         headers["Content-Type"] = "application/x-www-form-urlencoded"
 
@@ -181,11 +184,12 @@ def create_refund(*, payment_intent: str = "", charge: str = "", reason: str = "
     return _request_form(method="POST", path="/v1/refunds", payload=payload)
 
 
-def construct_event(*, payload: bytes, signature_header: str) -> dict[str, Any]:
+def construct_event(*, payload: bytes, signature_header: str, secret: Optional[str] = None) -> dict[str, Any]:
     if not payload:
         raise StripeSignatureError("Stripe webhook payload is empty.")
 
-    if not settings.STRIPE_WEBHOOK_SECRET:
+    webhook_secret = (secret or settings.STRIPE_WEBHOOK_SECRET or "").strip()
+    if not webhook_secret:
         raise StripeConfigurationError("Stripe webhook secret is missing. Set STRIPE_WEBHOOK_SECRET.")
 
     if not signature_header:
@@ -219,7 +223,7 @@ def construct_event(*, payload: bytes, signature_header: str) -> dict[str, Any]:
 
     signed_payload = f"{timestamp}.{payload.decode('utf-8')}".encode("utf-8")
     expected_signature = hmac.new(
-        settings.STRIPE_WEBHOOK_SECRET.encode("utf-8"),
+        webhook_secret.encode("utf-8"),
         signed_payload,
         hashlib.sha256,
     ).hexdigest()
@@ -234,3 +238,101 @@ def construct_event(*, payload: bytes, signature_header: str) -> dict[str, Any]:
     if not isinstance(data, dict):
         raise StripeSignatureError("Stripe webhook payload must be a JSON object.")
     return data
+
+
+def create_connect_account(*, email: str, country: str, user_id: int) -> dict[str, Any]:
+    payload = {
+        "type": "express",
+        "country": country.upper(),
+        "email": email,
+        "capabilities[transfers][requested]": "true",
+        "metadata[umrah_link_user_id]": str(user_id),
+    }
+    return _request_form(
+        method="POST",
+        path="/v1/accounts",
+        payload=payload,
+        idempotency_key=f"connect-acct-u{user_id}-{country.upper()}",
+    )
+
+
+def retrieve_connect_account(*, account_id: str) -> dict[str, Any]:
+    return _request_form(method="GET", path=f"/v1/accounts/{account_id}")
+
+
+def create_connect_account_link(
+    *,
+    account_id: str,
+    refresh_url: str,
+    return_url: str,
+    link_type: str = "account_onboarding",
+) -> dict[str, Any]:
+    return _request_form(
+        method="POST",
+        path="/v1/account_links",
+        payload={
+            "account": account_id,
+            "refresh_url": refresh_url,
+            "return_url": return_url,
+            "type": link_type,
+        },
+    )
+
+
+def create_connect_login_link(*, account_id: str) -> dict[str, Any]:
+    return _request_form(method="POST", path=f"/v1/accounts/{account_id}/login_links", payload={})
+
+
+def create_connect_transfer(
+    *,
+    amount_usd: Decimal,
+    destination_account_id: str,
+    withdrawal_id: int,
+    idempotency_key: str,
+) -> dict[str, Any]:
+    cents = int((Decimal(amount_usd) * Decimal("100")).quantize(Decimal("1")))
+    return _request_form(
+        method="POST",
+        path="/v1/transfers",
+        payload={
+            "amount": str(cents),
+            "currency": "usd",
+            "destination": destination_account_id,
+            "transfer_group": f"withdrawal:{withdrawal_id}",
+            "metadata[withdrawal_id]": str(withdrawal_id),
+        },
+        idempotency_key=idempotency_key,
+    )
+
+
+def derive_connect_status(account_payload: dict[str, Any]) -> tuple[str, dict[str, Any]]:
+    details_submitted = bool(account_payload.get("details_submitted"))
+    payouts_enabled = bool(account_payload.get("payouts_enabled"))
+    capabilities = account_payload.get("capabilities") or {}
+    transfers_cap = str(capabilities.get("transfers") or "")
+    requirements = account_payload.get("requirements") or {}
+    disabled_reason = str(requirements.get("disabled_reason") or "")
+    currently_due = list(requirements.get("currently_due") or [])
+    pending_verification = list(requirements.get("pending_verification") or [])
+
+    if disabled_reason:
+        mapped = "PAYOUTS_RESTRICTED"
+    elif details_submitted and payouts_enabled and transfers_cap == "active":
+        mapped = "CONNECTED"
+    elif currently_due:
+        mapped = "INFO_REQUIRED" if details_submitted else "ONBOARDING_INCOMPLETE"
+    elif details_submitted and (pending_verification or not payouts_enabled):
+        mapped = "VERIFICATION_PENDING"
+    elif details_submitted:
+        mapped = "CONNECTED"
+    else:
+        mapped = "ONBOARDING_INCOMPLETE"
+
+    return mapped, {
+        "details_submitted": details_submitted,
+        "payouts_enabled": payouts_enabled,
+        "transfers_capability": transfers_cap,
+        "disabled_reason": disabled_reason,
+        "currently_due": currently_due,
+        "pending_verification": pending_verification,
+    }

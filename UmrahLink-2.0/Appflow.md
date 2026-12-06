@@ -27,3 +27,13 @@ Expired requests release slot/reservation; failed payment stays unpaid; duplicat
 - Providers set all prices and discounts without platform minimum or maximum; payment processor limits still apply. Snapshot accepted prices.
 - Unified **8% commission deducted from provider service price** (92% net to provider); separately disclosed customer Stripe processing fees where permitted. USD for new divisions.
 - Preserve existing logo, users, bookings, routes, payment history, working features, and iOS application (out of scope). English/Arabic with full RTL. No implementation or deployment of a phase until explicitly authorized.
+
+
+---
+## Phase 10.2A Addendum — Unified Registration & Workspace Mode Flow
+Standard registration creates one unified account. Authenticated users switch between Customer Mode and Provider Mode via `AppTopNav` (`PATCH /api/auth/workspace-mode/`) without signing out, and apply to one or multiple divisions via `/become-provider` (`POST /api/v2/provider/apply/`).
+
+
+## Phase 11 Update — Application Flow
+- Shared booking flow: Request → Provider Accept → Confirmed (no platform checkout) → Messaging & Direct Payment Arrangement → Fulfilment & Completion → Review + optional `/support-us`.
+- Link Learn packages: Student requests → Teacher acknowledges direct arrangement & activates via `/api/v2/learn/packages/<id>/activate/`.

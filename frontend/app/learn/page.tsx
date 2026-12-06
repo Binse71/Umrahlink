@@ -9,6 +9,7 @@ import { FormEvent, useEffect, useState } from "react";
 import AppTopNav from "@/components/AppTopNav";
 import { useLanguage } from "@/components/LanguageProvider";
 import SiteFooter from "@/components/SiteFooter";
+import { getStoredUser } from "@/lib/auth-client";
 import { ENABLE_LINK_LEARN } from "@/lib/feature-flags";
 import {
   LearnCategory,
@@ -164,8 +165,8 @@ export default function LinkLearnLandingPage() {
     {
       q: t("How are lesson prices set?", "كيف تُحدَّد أسعار الدروس؟"),
       a: t(
-        "Teachers set their own lesson and package prices in USD without platform minimums or maximums. Umrah Link deducts an 8% commission from teacher earnings.",
-        "يحدّد المعلمون أسعار الدروس والباقات بالدولار الأمريكي دون حد أدنى أو أقصى من المنصة، وتستقطع المنصة عمولة 8% من أرباح المعلم."
+        "Teachers set their own lesson and package prices in USD with 0% platform commission. Students and teachers arrange payment directly.",
+        "يحدّد المعلمون أسعار الدروس والباقات بالدولار الأمريكي بعمولة منصة 0%، ويتم ترتيب الدفع مباشرة بين الطالب والمعلم."
       ),
     },
     {
@@ -198,6 +199,14 @@ export default function LinkLearnLandingPage() {
     },
   ];
 
+  const storedUser = getStoredUser();
+  const activeMode = storedUser?.active_workspace_mode;
+  const learnMembership = storedUser?.capabilities?.memberships?.find((m) => m.division === "LEARN");
+  const isApprovedTeacher = learnMembership?.status === "APPROVED";
+  const isApplicant =
+    learnMembership &&
+    (learnMembership.status === "PENDING_REVIEW" || learnMembership.status === "DRAFT" || learnMembership.status === "ACTION_REQUIRED");
+
   return (
     <div className={styles.page}>
       <AppTopNav />
@@ -221,12 +230,52 @@ export default function LinkLearnLandingPage() {
                   )}
                 </p>
                 <div className={styles.heroActions}>
-                  <Link href="/learn/teachers" className={styles.btnPrimary}>
-                    {t("Find a teacher", "ابحث عن معلم")}
-                  </Link>
-                  <Link href="/learn/teach" className={styles.btnSecondary}>
-                    {t("Become a teacher", "انضم كمعلم")}
-                  </Link>
+                  {isApprovedTeacher && activeMode === "PROVIDER" ? (
+                    <>
+                      <Link href="/dashboard/learn/teacher" className={styles.btnPrimary}>
+                        {t("Teacher workspace", "مساحة عمل المعلم")}
+                      </Link>
+                      <Link href="/learn/teachers" className={styles.btnSecondary}>
+                        {t("Browse teachers", "تصفح المعلمين")}
+                      </Link>
+                    </>
+                  ) : isApprovedTeacher ? (
+                    <>
+                      <Link href="/learn/teachers" className={styles.btnPrimary}>
+                        {t("Find a teacher", "ابحث عن معلم")}
+                      </Link>
+                      <Link href="/dashboard/learn/teacher" className={styles.btnSecondary}>
+                        {t("Teacher workspace", "مساحة عمل المعلم")}
+                      </Link>
+                    </>
+                  ) : isApplicant ? (
+                    <>
+                      <Link href="/learn/teachers" className={styles.btnPrimary}>
+                        {t("Find a teacher", "ابحث عن معلم")}
+                      </Link>
+                      <Link href="/learn/apply?returnTo=/learn" className={styles.btnSecondary}>
+                        {t("View teacher application", "متابعة طلب التدريس")}
+                      </Link>
+                    </>
+                  ) : storedUser ? (
+                    <>
+                      <Link href="/learn/teachers" className={styles.btnPrimary}>
+                        {t("Find a teacher", "ابحث عن معلم")}
+                      </Link>
+                      <Link href="/dashboard/learn/student" className={styles.btnSecondary}>
+                        {t("My learning", "تعلّمي")}
+                      </Link>
+                    </>
+                  ) : (
+                    <>
+                      <Link href="/learn/teachers" className={styles.btnPrimary}>
+                        {t("Find a teacher", "ابحث عن معلم")}
+                      </Link>
+                      <Link href="/learn/teach" className={styles.btnSecondary}>
+                        {t("Become a teacher", "انضم كمعلم")}
+                      </Link>
+                    </>
+                  )}
                 </div>
               </div>
               <div className={styles.heroMedia}>
@@ -568,8 +617,15 @@ export default function LinkLearnLandingPage() {
                   <li className={styles.bulletItem}>{t("Connect with learners internationally, subject to supported countries", "تواصل مع طلاب حول العالم وفق الدول المدعومة")}</li>
                   <li className={styles.bulletItem}>{t("Keep 92% of your service price before other applicable deductions", "احتفظ بنسبة 92% من سعر الدرس قبل أي استقطاعات أخرى مطبّقة")}</li>
                 </ul>
-                <Link href="/learn/teach" className={styles.btnPrimary}>
-                  {t("Become a teacher", "انضم كمعلم")}
+                <Link
+                  href={isApprovedTeacher ? "/dashboard/learn/teacher" : isApplicant ? "/learn/apply?returnTo=/learn" : "/learn/teach"}
+                  className={styles.btnPrimary}
+                >
+                  {isApprovedTeacher
+                    ? t("Open teacher workspace", "فتح مساحة عمل المعلم")
+                    : isApplicant
+                    ? t("View teacher application", "متابعة طلب التدريس")
+                    : t("Become a teacher", "انضم كمعلم")}
                 </Link>
                 {showTeacherNotice && (
                   <p className={styles.noticeBanner} style={{ marginTop: 14 }}>

@@ -114,7 +114,14 @@ def create_package_purchase(
         if offer.regular_unit_price_usd
         else _quantize_usd(package_price / Decimal(total_lessons))
     )
-    fee_rate = _get_platform_fee_rate()
+    from django.conf import settings as dj_settings
+
+    direct_mode = bool(getattr(dj_settings, "FREE_MARKETPLACE_DIRECT_PAYMENTS", True)) and not activate_immediately
+    fee_rate = Decimal("0.0000") if direct_mode else _get_platform_fee_rate()
+    initial_payment_status = (
+        PackagePaymentStatus.DIRECT_PAYMENT if direct_mode else PackagePaymentStatus.AWAITING_PAYMENT
+    )
+    policy_version = "v3_free_direct" if direct_mode else "v2_8pct_provider_deducted"
 
     try:
         with transaction.atomic():
@@ -123,7 +130,8 @@ def create_package_purchase(
                 teacher=teacher,
                 offer=offer,
                 status=PackageStatus.PENDING_PAYMENT,
-                payment_status=PackagePaymentStatus.AWAITING_PAYMENT,
+                payment_status=initial_payment_status,
+                pricing_policy_version=policy_version,
                 total_lessons=total_lessons,
                 duration_minutes=offer.duration_minutes,
                 currency="USD",
@@ -173,6 +181,41 @@ def activate_package_purchase(
             delta_available=locked.total_lessons,
             note=f"Purchased {locked.total_lessons} lessons (no fixed expiration)",
             created_by=actor,
+        )
+    return locked
+
+
+def activate_direct_package_by_teacher(
+    package: PackagePurchase,
+    *,
+    teacher_user,
+    note: str = "",
+    now: datetime | None = None,
+) -> PackagePurchase:
+    now = now or dj_timezone.now()
+    if package.teacher.user_id != teacher_user.id:
+        raise BookingPermissionError("Only the package teacher can activate this direct-payment package.")
+    with transaction.atomic():
+        locked = PackagePurchase.objects.select_for_update().get(pk=package.pk)
+        if locked.status == PackageStatus.ACTIVE:
+            return locked
+        if locked.status != PackageStatus.PENDING_PAYMENT:
+            raise BookingConflictError(f"Package cannot be activated from status {locked.status}.")
+        if locked.entitlement_entries.filter(entry_type=PackageLedgerEntryType.PURCHASED).exists():
+            return locked
+
+        locked.status = PackageStatus.ACTIVE
+        locked.payment_status = PackagePaymentStatus.DIRECT_PAYMENT
+        locked.pricing_policy_version = "v3_free_direct"
+        locked.purchased_at = locked.purchased_at or now
+        locked.save(update_fields=["status", "payment_status", "pricing_policy_version", "purchased_at", "updated_at"])
+
+        PackageEntitlementLedger.objects.create(
+            package=locked,
+            entry_type=PackageLedgerEntryType.PURCHASED,
+            delta_available=locked.total_lessons,
+            note=note.strip() or f"Teacher acknowledged direct payment and activated {locked.total_lessons} lessons",
+            created_by=teacher_user,
         )
     return locked
 
@@ -229,7 +272,10 @@ def book_lesson_with_package(
             expire_overdue_bookings(teacher=locked_teacher, now=now)
             expire_overdue_bookings(student=locked_student, now=now)
 
-            if locked_pkg.status != PackageStatus.ACTIVE or locked_pkg.payment_status != PackagePaymentStatus.PAID:
+            if locked_pkg.status != PackageStatus.ACTIVE or locked_pkg.payment_status not in {
+                PackagePaymentStatus.PAID,
+                PackagePaymentStatus.DIRECT_PAYMENT,
+            }:
                 raise BookingConflictError("Package is not active for booking.")
 
             balances = get_package_balances(locked_pkg)
@@ -267,7 +313,12 @@ def book_lesson_with_package(
                 package_lesson_index=lesson_index,
                 booking_status=BookingStatus.REQUESTED,
                 delivery_status=DeliveryStatus.NOT_STARTED,
-                payment_status=LearnPaymentStatus.PAID,
+                payment_status=(
+                    LearnPaymentStatus.DIRECT_PAYMENT
+                    if locked_pkg.pricing_policy_version == "v3_free_direct"
+                    else LearnPaymentStatus.PAID
+                ),
+                pricing_policy_version=locked_pkg.pricing_policy_version,
                 settlement_status=SettlementStatus.NONE,
                 dispute_status=DisputeStatus.NONE,
                 start_utc=start_utc,

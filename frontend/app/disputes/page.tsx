@@ -7,7 +7,7 @@ import { FormEvent, Suspense, useEffect, useMemo, useState } from "react";
 import AppTopNav from "@/components/AppTopNav";
 import { useLanguage } from "@/components/LanguageProvider";
 import { Booking, Dispute, createDispute, getErrorMessage, getMe, listDisputes, listMyBookings, logout } from "@/lib/api";
-import { clearAuth, getAuthToken, setStoredUser } from "@/lib/auth-client";
+import { buildSignInUrl, clearAuth, getAuthToken, setStoredUser } from "@/lib/auth-client";
 import { resolveBookingDisplayReference } from "@/lib/booking-reference";
 import { withLocale } from "@/lib/i18n";
 
@@ -44,7 +44,7 @@ function DisputesPageContent() {
       try {
         const token = getAuthToken();
         if (!token) {
-          router.replace("/signin");
+          router.replace(buildSignInUrl());
           return;
         }
 

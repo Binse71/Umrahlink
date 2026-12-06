@@ -7,7 +7,7 @@ import { Suspense, useEffect, useState } from "react";
 import AppTopNav from "@/components/AppTopNav";
 import { useLanguage } from "@/components/LanguageProvider";
 import SiteFooter from "@/components/SiteFooter";
-import { getAuthToken } from "@/lib/auth-client";
+import { buildSignInUrl, getAuthToken } from "@/lib/auth-client";
 import { withLocale } from "@/lib/i18n";
 import { verifyLearnPayment } from "@/lib/learn-api";
 import styles from "../../learn.module.css";
@@ -23,11 +23,17 @@ function LearnPaymentSuccessInner() {
     t("Verifying your Stripe payment...", "جارٍ التحقق من عملية الدفع عبر Stripe...")
   );
   const [verified, setVerified] = useState(false);
+  const [needsSignIn, setNeedsSignIn] = useState(false);
 
   useEffect(() => {
     const token = getAuthToken();
-    if (!token || !sessionId) {
-      setStatusText(t("Payment verification requires an active session.", "يتطلب التحقق من الدفع جلسة نشطة."));
+    if (!token) {
+      setNeedsSignIn(true);
+      setStatusText(t("Please sign in to verify your Stripe payment.", "يرجى تسجيل الدخول للتحقق من عملية الدفع عبر Stripe."));
+      return;
+    }
+    if (!sessionId) {
+      setStatusText(t("Missing Stripe checkout session reference.", "مرجع جلسة الدفع غير موجود."));
       return;
     }
     verifyLearnPayment(token, sessionId)
@@ -55,6 +61,11 @@ function LearnPaymentSuccessInner() {
         </h1>
         <p style={{ color: "#52525B", lineHeight: 1.6 }}>{statusText}</p>
         <div style={{ marginTop: 20, display: "flex", gap: 12, flexWrap: "wrap" }}>
+          {needsSignIn ? (
+            <Link href={buildSignInUrl()} className={styles.btnPrimary}>
+              {t("Sign in to verify payment", "تسجيل الدخول للتحقق من الدفع")}
+            </Link>
+          ) : null}
           {bookingId ? (
             <Link href={`/learn/lessons/${bookingId}`} className={styles.btnPrimary}>
               {t("Open Lesson Classroom", "فتح الفصل الدراسي")}

@@ -88,7 +88,7 @@ class ServiceViewSet(viewsets.ModelViewSet):
                 provider__user__is_banned=False,
             )
 
-        if user.is_authenticated and user.role == User.Role.PROVIDER and self.request.query_params.get("mine") == "1":
+        if user.is_authenticated and not user.is_staff and self.request.query_params.get("mine") == "1":
             queryset = queryset.filter(provider__user=user)
 
         service_type = self.request.query_params.get("service_type")
@@ -120,6 +120,11 @@ class ServiceViewSet(viewsets.ModelViewSet):
         if provider_profile.verification_status != ProviderProfile.VerificationStatus.APPROVED:
             raise ValidationError("Provider must be approved before listing services.")
 
+        service_type = serializer.validated_data.get("service_type")
+        approved_services = provider_profile.approved_services or []
+        if approved_services and service_type not in approved_services:
+            raise ValidationError(f"You are not approved for {service_type}. Apply for this service category first.")
+
         serializer.save(provider=provider_profile)
 
 
@@ -144,7 +149,7 @@ class AvailabilityViewSet(viewsets.ModelViewSet):
                 provider__user__is_banned=False,
             )
 
-        if user.is_authenticated and user.role == User.Role.PROVIDER and self.request.query_params.get("mine") == "1":
+        if user.is_authenticated and not user.is_staff and self.request.query_params.get("mine") == "1":
             queryset = queryset.filter(provider__user=user)
 
         provider_id = self.request.query_params.get("provider")
@@ -214,8 +219,8 @@ class ReviewViewSet(viewsets.ModelViewSet):
         return queryset.order_by("-created_at")
 
     def create(self, request, *args, **kwargs):
-        if request.user.role != User.Role.CUSTOMER:
-            return Response({"detail": "Only customers can submit reviews."}, status=status.HTTP_403_FORBIDDEN)
+        if request.user.is_staff or request.user.role == User.Role.ADMIN:
+            return Response({"detail": "Staff accounts cannot submit customer reviews."}, status=status.HTTP_403_FORBIDDEN)
         return super().create(request, *args, **kwargs)
 
     def perform_create(self, serializer):
@@ -226,6 +231,8 @@ class ReviewViewSet(viewsets.ModelViewSet):
             raise ValidationError("A completed booking is required to submit a review.")
         if booking.customer_id != self.request.user.id:
             raise ValidationError("You can only review your own booking.")
+        if service and service.provider.user_id == self.request.user.id:
+            raise ValidationError("You cannot review your own service.")
         if booking.status != Booking.Status.COMPLETED:
             raise ValidationError("Booking must be completed before review.")
         if booking.service_id != service.id:

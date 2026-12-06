@@ -1,5 +1,6 @@
 from decimal import Decimal, ROUND_HALF_UP
 from typing import Optional
+from typing import Optional
 
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
@@ -319,6 +320,36 @@ def record_refund_ledger(
         )
 
 
+def _snapshot_payout_destination(provider: User) -> tuple[str, str, dict]:
+    from payouts.eligibility import mask_sensitive_value
+    from payouts.models import ProviderPayoutProfile
+
+    pp = ProviderPayoutProfile.objects.filter(user=provider).first()
+    if pp is None and getattr(provider, "provider_profile", None) is not None:
+        pp = ProviderPayoutProfile.objects.filter(provider=provider.provider_profile).first()
+    if pp is None:
+        return "", "", {}
+
+    snapshot = {
+        "method": pp.method,
+        "payout_country": pp.payout_country,
+        "bank_name": pp.bank_name,
+        "bank_account_name": pp.bank_account_name,
+        "saudi_iban_masked": mask_sensitive_value(pp.saudi_iban),
+        "iban_masked": mask_sensitive_value(pp.iban),
+        "bank_account_number_masked": mask_sensitive_value(pp.bank_account_number, keep_start=2, keep_end=4),
+        "swift_bic": pp.swift_bic,
+        "routing_number_masked": mask_sensitive_value(pp.routing_number, keep_start=2, keep_end=3),
+        "sort_code": pp.sort_code,
+        "mpesa_full_name": pp.mpesa_full_name,
+        "mpesa_phone_masked": mask_sensitive_value(pp.mpesa_phone, keep_start=4, keep_end=3),
+        "usdt_network": pp.usdt_network,
+        "usdt_wallet_masked": mask_sensitive_value(pp.usdt_wallet_address, keep_start=6, keep_end=4),
+        "stripe_connect_account_id": pp.stripe_connect_account_id,
+    }
+    return pp.method, pp.payout_country, snapshot
+
+
 @transaction.atomic
 def request_withdrawal(
     *,
@@ -344,6 +375,7 @@ def request_withdrawal(
     if available < amt:
         raise ValidationError("Insufficient available balance for withdrawal.")
 
+    snap_method, snap_country, snap_dest = _snapshot_payout_destination(provider)
     withdrawal = WithdrawalRequest.objects.create(
         provider=provider,
         division=division,
@@ -351,7 +383,9 @@ def request_withdrawal(
         currency=currency,
         status=WithdrawalRequest.Status.PENDING,
         idempotency_key=idempotency_key,
-        payout_method=payout_method,
+        payout_method=payout_method or snap_method,
+        payout_country=snap_country,
+        payout_destination_snapshot=snap_dest,
     )
     _create_ledger_entry_idempotent(
         provider=provider,
@@ -435,5 +469,206 @@ def reject_withdrawal(*, withdrawal: WithdrawalRequest, staff_user: User, note: 
         target_type="withdrawal",
         target_id=str(wd.id),
         metadata={"amount": f"{wd.amount:.2f}", "division": wd.division},
+    )
+    return wd
+
+
+@transaction.atomic
+def mark_withdrawal_paid(
+    *,
+    withdrawal: WithdrawalRequest,
+    staff_user: User,
+    transaction_reference: str,
+    evidence_note: str = "",
+    external_provider: str = "",
+    transferred_amount: Optional[Decimal] = None,
+    destination_currency: str = "",
+    exchange_rate: Optional[Decimal] = None,
+    transfer_fee: Optional[Decimal] = None,
+) -> WithdrawalRequest:
+    ref = (transaction_reference or "").strip()
+    if not ref:
+        raise ValidationError("A transaction reference is required before marking a withdrawal as paid.")
+    wd = WithdrawalRequest.objects.select_for_update().get(id=withdrawal.id)
+    if wd.status != WithdrawalRequest.Status.APPROVED:
+        raise ValidationError("Only approved withdrawals can be marked as paid.")
+    User.objects.select_for_update().get(id=wd.provider_id)
+
+    wd.status = WithdrawalRequest.Status.PAID
+    wd.payout_reference = ref
+    wd.payment_evidence_note = (evidence_note or "").strip()
+    wd.external_provider = (external_provider or "").strip()
+    wd.transferred_amount = transferred_amount
+    wd.destination_currency = (destination_currency or "").strip().upper()
+    wd.exchange_rate = exchange_rate
+    wd.transfer_fee = transfer_fee
+    wd.paid_at = timezone.now()
+    wd.reviewed_by = staff_user
+    wd.save(
+        update_fields=[
+            "status",
+            "payout_reference",
+            "payment_evidence_note",
+            "external_provider",
+            "transferred_amount",
+            "destination_currency",
+            "exchange_rate",
+            "transfer_fee",
+            "paid_at",
+            "reviewed_by",
+            "updated_at",
+        ]
+    )
+
+    _create_ledger_entry_idempotent(
+        provider=wd.provider,
+        division=wd.division,
+        order_reference=f"withdrawal:{wd.id}",
+        entry_type=LedgerEntry.EntryType.WITHDRAWAL_PAID,
+        balance_bucket=LedgerEntry.BalanceBucket.RESERVED,
+        amount=-wd.amount,
+        currency=wd.currency,
+        idempotency_key=f"wd:{wd.id}:paid_debit",
+    )
+    _create_ledger_entry_idempotent(
+        provider=wd.provider,
+        division=wd.division,
+        order_reference=f"withdrawal:{wd.id}",
+        entry_type=LedgerEntry.EntryType.WITHDRAWAL_PAID,
+        balance_bucket=LedgerEntry.BalanceBucket.PAID,
+        amount=wd.amount,
+        currency=wd.currency,
+        idempotency_key=f"wd:{wd.id}:paid_credit",
+    )
+    SecurityAuditEvent.objects.create(
+        actor=staff_user,
+        action="WITHDRAWAL_MARKED_PAID",
+        target_type="withdrawal",
+        target_id=str(wd.id),
+        metadata={"amount": f"{wd.amount:.2f}", "division": wd.division, "reference": ref},
+    )
+    return wd
+
+
+@transaction.atomic
+def initiate_stripe_connect_transfer(*, withdrawal: WithdrawalRequest, staff_user: User) -> WithdrawalRequest:
+    from django.conf import settings
+    from bookings import stripe_gateway
+    from payouts.models import ProviderPayoutProfile
+
+    if not getattr(settings, "STRIPE_CONNECT_LIVE_TRANSFERS_ENABLED", False):
+        raise ValidationError(
+            "Live Stripe Connect transfers are disabled (STRIPE_CONNECT_LIVE_TRANSFERS_ENABLED=false)."
+        )
+
+    wd = WithdrawalRequest.objects.select_for_update().get(id=withdrawal.id)
+    if wd.status != WithdrawalRequest.Status.APPROVED:
+        raise ValidationError("Only approved withdrawals can initiate a Stripe Connect transfer.")
+    if wd.payout_method != "STRIPE_CONNECT":
+        raise ValidationError("Withdrawal payout method is not STRIPE_CONNECT.")
+    if wd.stripe_transfer_id:
+        return wd
+
+    pp = ProviderPayoutProfile.objects.filter(user=wd.provider).first()
+    if not pp or not pp.stripe_connect_account_id or pp.stripe_connect_status != ProviderPayoutProfile.ConnectStatus.CONNECTED:
+        raise ValidationError("Provider Stripe Connect account is not connected and eligible for transfers.")
+
+    transfer = stripe_gateway.create_connect_transfer(
+        amount_usd=wd.amount,
+        destination_account_id=pp.stripe_connect_account_id,
+        withdrawal_id=wd.id,
+        idempotency_key=f"wd:{wd.id}:stripe_transfer",
+    )
+    transfer_id = str(transfer.get("id") or "")
+    wd.stripe_transfer_id = transfer_id
+    wd.stripe_transfer_status = "TRANSFERRED"
+    wd.stripe_payout_status = "PENDING"
+    wd.payout_reference = transfer_id
+    wd.external_provider = "Stripe Connect"
+    wd.status = WithdrawalRequest.Status.PAID
+    wd.paid_at = timezone.now()
+    wd.reviewed_by = staff_user
+    wd.save(
+        update_fields=[
+            "stripe_transfer_id",
+            "stripe_transfer_status",
+            "stripe_payout_status",
+            "payout_reference",
+            "external_provider",
+            "status",
+            "paid_at",
+            "reviewed_by",
+            "updated_at",
+        ]
+    )
+
+    _create_ledger_entry_idempotent(
+        provider=wd.provider,
+        division=wd.division,
+        order_reference=f"withdrawal:{wd.id}",
+        entry_type=LedgerEntry.EntryType.WITHDRAWAL_PAID,
+        balance_bucket=LedgerEntry.BalanceBucket.RESERVED,
+        amount=-wd.amount,
+        currency=wd.currency,
+        idempotency_key=f"wd:{wd.id}:paid_debit",
+    )
+    _create_ledger_entry_idempotent(
+        provider=wd.provider,
+        division=wd.division,
+        order_reference=f"withdrawal:{wd.id}",
+        entry_type=LedgerEntry.EntryType.WITHDRAWAL_PAID,
+        balance_bucket=LedgerEntry.BalanceBucket.PAID,
+        amount=wd.amount,
+        currency=wd.currency,
+        idempotency_key=f"wd:{wd.id}:paid_credit",
+    )
+    SecurityAuditEvent.objects.create(
+        actor=staff_user,
+        action="WITHDRAWAL_STRIPE_TRANSFER_INITIATED",
+        target_type="withdrawal",
+        target_id=str(wd.id),
+        metadata={"amount": f"{wd.amount:.2f}", "division": wd.division, "stripe_transfer_id": transfer_id},
+    )
+    return wd
+
+
+@transaction.atomic
+def mark_withdrawal_failed(*, withdrawal: WithdrawalRequest, staff_user: User, note: str = "") -> WithdrawalRequest:
+    wd = WithdrawalRequest.objects.select_for_update().get(id=withdrawal.id)
+    if wd.status not in {WithdrawalRequest.Status.PENDING, WithdrawalRequest.Status.APPROVED}:
+        raise ValidationError("Only pending or approved withdrawals can be marked as failed.")
+    User.objects.select_for_update().get(id=wd.provider_id)
+
+    wd.status = WithdrawalRequest.Status.FAILED
+    wd.reviewed_by = staff_user
+    wd.admin_note = (note or "").strip()
+    wd.save(update_fields=["status", "reviewed_by", "admin_note", "updated_at"])
+
+    _create_ledger_entry_idempotent(
+        provider=wd.provider,
+        division=wd.division,
+        order_reference=f"withdrawal:{wd.id}",
+        entry_type=LedgerEntry.EntryType.WITHDRAWAL_REVERSAL,
+        balance_bucket=LedgerEntry.BalanceBucket.RESERVED,
+        amount=-wd.amount,
+        currency=wd.currency,
+        idempotency_key=f"wd:{wd.id}:fail_debit",
+    )
+    _create_ledger_entry_idempotent(
+        provider=wd.provider,
+        division=wd.division,
+        order_reference=f"withdrawal:{wd.id}",
+        entry_type=LedgerEntry.EntryType.WITHDRAWAL_REVERSAL,
+        balance_bucket=LedgerEntry.BalanceBucket.AVAILABLE,
+        amount=wd.amount,
+        currency=wd.currency,
+        idempotency_key=f"wd:{wd.id}:fail_credit",
+    )
+    SecurityAuditEvent.objects.create(
+        actor=staff_user,
+        action="WITHDRAWAL_FAILED",
+        target_type="withdrawal",
+        target_id=str(wd.id),
+        metadata={"amount": f"{wd.amount:.2f}", "division": wd.division, "note": wd.admin_note},
     )
     return wd

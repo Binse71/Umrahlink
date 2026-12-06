@@ -15,11 +15,44 @@ import {
   markAllNotificationsRead,
   markNotificationRead
 } from "@/lib/api";
-import { clearAuth, getAuthToken, setStoredUser } from "@/lib/auth-client";
+import { buildSignInUrl, clearAuth, getAuthToken, isSafeInternalPath, setStoredUser } from "@/lib/auth-client";
 import { withLocale } from "@/lib/i18n";
+import { withReturnTo } from "@/lib/navigation";
 
 function pretty(value: string) {
   return value.replaceAll("_", " ");
+}
+
+function resolveNotificationHref(item: NotificationItem, role: string | null): string | null {
+  const meta = (item.metadata || {}) as Record<string, unknown>;
+  const actionUrl = typeof meta.action_url === "string" ? meta.action_url : null;
+  if (isSafeInternalPath(actionUrl)) return withReturnTo(actionUrl, "/notifications");
+
+  if (meta.dispute_id) return withReturnTo(`/disputes/${String(meta.dispute_id)}`, "/notifications");
+  if (meta.thread_id) return withReturnTo(`/messages?thread=${String(meta.thread_id)}`, "/notifications");
+
+  const division = typeof meta.division === "string" ? meta.division.toUpperCase() : "";
+  const bookingId = meta.booking_id ? String(meta.booking_id) : null;
+  const orderId = meta.order_id ? String(meta.order_id) : null;
+
+  if (division === "LEARN" && bookingId) return withReturnTo(`/learn/lessons/${bookingId}`, "/notifications");
+  if (division === "REQUESTS" && (orderId || bookingId)) return withReturnTo(`/requests/orders/${orderId || bookingId}`, "/notifications");
+  if (bookingId) return withReturnTo(`/bookings/${bookingId}`, "/notifications");
+  if (orderId) return withReturnTo(`/requests/orders/${orderId}`, "/notifications");
+
+  if (meta.withdrawal_id || /withdraw|payout/i.test(item.title)) {
+    return withReturnTo(role === "ADMIN" ? "/staff-portal" : "/finances", "/notifications");
+  }
+  if (item.event_type === "ADMIN_APPROVAL" || item.event_type === "ADMIN_REJECTION" || meta.membership_id) {
+    if (division === "LEARN") return withReturnTo("/dashboard/learn/teacher", "/notifications");
+    if (division === "REQUESTS") return withReturnTo("/dashboard/requests/provider", "/notifications");
+    if (division === "UMRAH") return withReturnTo("/dashboard/provider/manage", "/notifications");
+    return withReturnTo("/dashboard/provider", "/notifications");
+  }
+  if (item.event_type === "MESSAGE") return withReturnTo("/messages", "/notifications");
+  if (item.event_type === "DISPUTE") return withReturnTo("/disputes", "/notifications");
+  if (item.event_type === "BOOKING") return withReturnTo("/bookings", "/notifications");
+  return null;
 }
 
 export default function NotificationsPage() {
@@ -42,7 +75,7 @@ export default function NotificationsPage() {
     try {
       const token = getAuthToken();
       if (!token) {
-        router.replace("/signin");
+        router.replace(buildSignInUrl());
         return;
       }
       const [me, notificationResponse] = await Promise.all([
@@ -141,11 +174,11 @@ export default function NotificationsPage() {
             <button className="btn btn-primary" onClick={() => void handleMarkAllRead()} disabled={actionLoading === "all"}>
               {actionLoading === "all" ? t("Updating...", "جارٍ التحديث...") : t("Mark All as Read", "تعليم الكل كمقروء")}
             </button>
-            {role === "PROVIDER" ? (
-              <Link href="/dashboard/provider/manage" className="btn btn-outline">{t("Provider Tools", "أدوات المزود")}</Link>
+            {role !== "ADMIN" ? (
+              <Link href="/dashboard" className="btn btn-outline">{t("Dashboard", "لوحة التحكم")}</Link>
             ) : null}
             {role === "ADMIN" ? (
-              <Link href="/admin/panel" className="btn btn-outline">{t("Admin Panel", "لوحة الإدارة")}</Link>
+              <Link href="/staff-portal" className="btn btn-outline">{t("Staff Portal", "بوابة الإدارة")}</Link>
             ) : null}
           </div>
         </section>
@@ -172,11 +205,34 @@ export default function NotificationsPage() {
                   <p className="page-sub mini">
                     {t("Actor", "المنفذ")}: {item.actor_name || t("System", "النظام")} • {new Date(item.created_at).toLocaleString()}
                   </p>
-                  {!item.is_read ? (
-                    <button className="btn btn-outline" onClick={() => void handleMarkRead(item.id)} disabled={actionLoading === `one-${item.id}`}>
-                      {actionLoading === `one-${item.id}` ? t("Updating...", "جارٍ التحديث...") : t("Mark as Read", "تعليم كمقروء")}
-                    </button>
-                  ) : null}
+                  <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 8 }}>
+                    {(() => {
+                      const targetHref = resolveNotificationHref(item, role);
+                      if (!targetHref) return null;
+                      return (
+                        <button
+                          type="button"
+                          className="btn btn-primary"
+                          onClick={async () => {
+                            if (!item.is_read) {
+                              const token = getAuthToken();
+                              if (token) {
+                                await markNotificationRead(token, item.id).catch(() => {});
+                              }
+                            }
+                            router.push(targetHref);
+                          }}
+                        >
+                          {t("Open", "عرض التفاصيل")}
+                        </button>
+                      );
+                    })()}
+                    {!item.is_read ? (
+                      <button className="btn btn-outline" onClick={() => void handleMarkRead(item.id)} disabled={actionLoading === `one-${item.id}`}>
+                        {actionLoading === `one-${item.id}` ? t("Updating...", "جارٍ التحديث...") : t("Mark as Read", "تعليم كمقروء")}
+                      </button>
+                    ) : null}
+                  </div>
                 </article>
               ))
             )}

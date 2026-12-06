@@ -5,6 +5,7 @@ import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 
 import AppTopNav from "@/components/AppTopNav";
+import { DirectPaymentNotice } from "@/components/DirectPaymentNotice";
 import { useLanguage } from "@/components/LanguageProvider";
 import {
   Booking,
@@ -29,9 +30,10 @@ import {
   updateBookingStatus,
   verifyStripePayment,
 } from "@/lib/api";
-import { clearAuth, getAuthToken, setStoredUser } from "@/lib/auth-client";
+import { buildSignInUrl, clearAuth, getAuthToken, setStoredUser } from "@/lib/auth-client";
 import { resolveBookingDisplayReference } from "@/lib/booking-reference";
 import { withLocale } from "@/lib/i18n";
+import { resolveReturnPath } from "@/lib/navigation";
 
 const STATUS_TRANSITIONS: Record<string, string[]> = {
   REQUESTED: ["ACCEPTED", "REJECTED", "CANCELLED"],
@@ -120,7 +122,7 @@ export default function BookingDetailsPage() {
 
       const token = getAuthToken();
       if (!token) {
-        router.replace("/signin");
+        router.replace(buildSignInUrl());
         return;
       }
 
@@ -452,77 +454,99 @@ export default function BookingDetailsPage() {
     return !FINAL_STATUSES.has(booking.status);
   }, [booking]);
 
+  const isBookingCustomer = useMemo(() => {
+    return Boolean(booking && viewerUserId !== null && viewerUserId === booking.customer);
+  }, [booking, viewerUserId]);
+
+  const isBookingProvider = useMemo(() => {
+    return Boolean(
+      booking && ((viewerUserId !== null && viewerUserId === booking.provider_user_id) || role === "ADMIN")
+    );
+  }, [booking, role, viewerUserId]);
+
   const statusOptions = useMemo(() => {
-    if (!booking || (role !== "PROVIDER" && role !== "ADMIN")) {
+    if (!booking || !isBookingProvider) {
       return [];
     }
     return STATUS_TRANSITIONS[booking.status] ?? [];
-  }, [booking, role]);
+  }, [booking, isBookingProvider]);
 
   const canSubmitReview = useMemo(() => {
-    if (!booking || role !== "CUSTOMER") {
+    if (!booking || !isBookingCustomer) {
       return false;
     }
     return booking.status === "COMPLETED" && reviews.length === 0;
-  }, [booking, reviews.length, role]);
+  }, [booking, isBookingCustomer, reviews.length]);
+
+  const isDirectBooking = useMemo(() => {
+    return Boolean(
+      booking && (booking.pricing_policy_version === "v3_free_direct" || booking.escrow_status === "DIRECT_ARRANGEMENT")
+    );
+  }, [booking]);
 
   const chatEnabled = useMemo(() => {
     if (!booking) {
       return false;
     }
-
-    const escrowReady = ["PAID", "HELD", "RELEASED"].includes(booking.escrow_status);
     const notCancelled = !["CANCELLED", "REJECTED"].includes(booking.status);
+    if (isDirectBooking) {
+      return booking.status !== "REQUESTED" && notCancelled;
+    }
+    const escrowReady = ["PAID", "HELD", "RELEASED"].includes(booking.escrow_status);
     return escrowReady && notCancelled;
-  }, [booking]);
+  }, [booking, isDirectBooking]);
 
   const canInitiatePayment = useMemo(() => {
-    if (!booking || role !== "CUSTOMER") {
+    if (!booking || !isBookingCustomer || isDirectBooking) {
       return false;
     }
     if (["CANCELLED", "REJECTED", "COMPLETED"].includes(booking.status)) {
       return false;
     }
     return booking.escrow_status === "UNPAID" || booking.escrow_status === "FAILED";
-  }, [booking, role]);
+  }, [booking, isBookingCustomer, isDirectBooking]);
 
   const canConfirmCompletion = useMemo(() => {
     if (!booking || !role) {
       return false;
     }
-    if (!["PAID", "HELD", "RELEASED"].includes(booking.escrow_status)) {
+    if (!isDirectBooking && !["PAID", "HELD", "RELEASED"].includes(booking.escrow_status)) {
       return false;
     }
     if (["CANCELLED", "REJECTED"].includes(booking.status) || booking.status === "REQUESTED") {
       return false;
     }
-    if (role === "CUSTOMER") {
+    const isCustomerParticipant = viewerUserId !== null && viewerUserId === booking.customer;
+    const isAssignedProvider = viewerUserId !== null && viewerUserId === booking.provider_user_id;
+    if (isCustomerParticipant) {
       if (booking.service_type === "UMRAH_BADAL" && !booking.umrah_badal_evidence_complete) {
         return false;
       }
       return !booking.customer_completed_confirmed_at;
     }
-    if (role === "PROVIDER") {
+    if (isAssignedProvider) {
       if (booking.service_type === "UMRAH_BADAL" && !booking.umrah_badal_evidence_complete) {
         return false;
       }
       return !booking.provider_completed_confirmed_at;
     }
     return false;
-  }, [booking, role]);
+  }, [booking, role, viewerUserId, isDirectBooking]);
 
   const needsOtherPartyConfirmation = useMemo(() => {
     if (!booking || !role) {
       return false;
     }
-    if (role === "CUSTOMER") {
+    const isCustomerParticipant = viewerUserId !== null && viewerUserId === booking.customer;
+    const isAssignedProvider = viewerUserId !== null && viewerUserId === booking.provider_user_id;
+    if (isCustomerParticipant) {
       return Boolean(booking.customer_completed_confirmed_at) && !booking.provider_completed_confirmed_at;
     }
-    if (role === "PROVIDER") {
+    if (isAssignedProvider) {
       return Boolean(booking.provider_completed_confirmed_at) && !booking.customer_completed_confirmed_at;
     }
     return false;
-  }, [booking, role]);
+  }, [booking, role, viewerUserId]);
 
   const lifecycleSteps: LifecycleStep[] = (() => {
     if (!booking) {
@@ -654,7 +678,7 @@ export default function BookingDetailsPage() {
                       <p className="page-sub mini">
                         {t("Processing Fee", "رسوم المعالجة")}: {booking.processing_fee_amount || "0.00"} {booking.service_currency}
                       </p>
-                      {role === "PROVIDER" || role === "ADMIN" ? (
+                      {(viewerUserId !== null && viewerUserId === booking.provider_user_id) || role === "ADMIN" ? (
                         <>
                           <p className="page-sub mini">
                             {t("Platform Commission (8%)", "عمولة المنصة (8٪)")}: -{booking.platform_fee} {booking.service_currency}
@@ -783,7 +807,25 @@ export default function BookingDetailsPage() {
                     {actionLoading === "chat" ? t("Opening...", "جاري الفتح...") : t("Open Chat", "فتح المحادثة")}
                   </button>
                   {!chatEnabled ? (
-                    <p className="page-sub mini">{t("Messaging unlocks only after payment.", "تتفعّل المحادثة فقط بعد الدفع.")}</p>
+                    <p className="page-sub mini">
+                      {isDirectBooking
+                        ? t("Messaging unlocks once the provider accepts this booking.", "تتفعّل المحادثة بمجرد قبول المزود للحجز.")
+                        : t("Messaging unlocks only after payment.", "تتفعّل المحادثة فقط بعد الدفع.")}
+                    </p>
+                  ) : null}
+
+                  {isDirectBooking ? (
+                    <div style={{ marginTop: 12 }}>
+                      <DirectPaymentNotice locale={locale} />
+                    </div>
+                  ) : null}
+
+                  {booking.status === "COMPLETED" ? (
+                    <div style={{ marginTop: 10, fontSize: 13 }}>
+                      <Link href="/support-us" style={{ color: "#06452f", fontWeight: 600 }}>
+                        {t("Service completed? Support Umrah Link (optional)", "اكتملت الخدمة؟ ادعم عمرة لينك (اختياري)")}
+                      </Link>
+                    </div>
                   ) : null}
 
                   {canInitiatePayment ? (
@@ -906,7 +948,10 @@ export default function BookingDetailsPage() {
                     <Link href={`/disputes?booking=${booking.id}`} className="btn btn-outline">
                       {t("Open Dispute", "فتح نزاع")}
                     </Link>
-                    <Link href="/bookings" className="btn btn-ghost">
+                    <Link
+                      href={resolveReturnPath(searchParams, "/bookings", "/dashboard", `/bookings/${booking.id}`)}
+                      className="btn btn-ghost"
+                    >
                       {t("Back to Bookings", "العودة للحجوزات")}
                     </Link>
                   </div>
@@ -986,7 +1031,7 @@ export default function BookingDetailsPage() {
                                   : t("Upload video", "رفع الفيديو")}
                             </button>
                           </div>
-                        ) : role === "PROVIDER" ? (
+                        ) : !isBookingCustomer ? (
                           <p className="page-sub mini">
                             {t("Only the assigned provider for this booking can upload these videos.", "فقط المزود المعيّن لهذا الحجز يمكنه رفع هذه المقاطع.")}
                           </p>

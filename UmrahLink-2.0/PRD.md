@@ -42,3 +42,14 @@ Stripe Connect eligibility and country coverage, regional surcharging/processing
 - Providers set all prices and discounts without platform minimum or maximum; payment processor limits still apply. Snapshot accepted prices.
 - Unified **8% commission deducted from provider service price** (92% net to provider); separately disclosed customer Stripe processing fees where permitted. USD for new divisions.
 - Preserve existing logo, users, bookings, routes, payment history, working features, and iOS application (out of scope). English/Arabic with full RTL. No implementation or deployment of a phase until explicitly authorized.
+
+
+---
+## Phase 10.2A Addendum — Unified Account & Multi-Division Provider Architecture (Owner-Approved)
+- **Supersedes:** Mutually exclusive `CUSTOMER` and `PROVIDER` public account requirement.
+- **Unified Account Rule:** Every standard non-staff account has customer purchasing capabilities by default and may independently apply for provider capabilities across `UMRAH`, `LEARN`, and `REQUESTS` (`core.ProviderMembership`). `active_workspace_mode` (`CUSTOMER` | `PROVIDER`) is a persisted UI preference only and never grants permissions. Self-booking, self-purchasing, and self-reviewing are blocked at the backend. Staff portal (`admin.linkumrah.com` / `/staff-portal`) remains strictly isolated with mandatory 2FA.
+
+
+## Phase 11 Update — Free Marketplace & Direct Payments
+- Superseded 8% platform commission for all new transactions (`v3_free_direct`). Providers set prices; customers pay providers directly.
+- Added `/support-us` voluntary commercial contribution system (gated by `CONTRIBUTIONS_LIVE_ENABLED`) and preserved legacy `v1`/`v2` financial records.

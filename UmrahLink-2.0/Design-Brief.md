@@ -44,3 +44,7 @@ Permanent website-wide requirement across all divisions (Homepage, Umrah Service
 - Natural, respectful, and professional photography; avoid artificial-looking AI imagery; avoid inaccurate Qur'an text or Arabic lettering in generated images; do not use images of real individuals without usage rights.
 - User-uploaded profile photographs: provide clear onboarding guidance and enforce manual staff moderation; never digitally alter existing users' photos without consent and never use automated facial analysis to infer religious identity.
 - Preserve the original Umrah Link logo (`umrah-link-logo.png` / `umrah-link-logo-transparent.png`) unchanged.
+
+
+## Phase 11 Update
+- Added `/support-us`, `DirectPaymentNotice`, and `TwoFactorSetupCard` (QR + recovery codes) using the approved Umrah Link brand palette and EN/AR RTL standards.

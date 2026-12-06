@@ -9,6 +9,7 @@ from .bookings_service import BookingError
 from .models import LessonOffer
 from .package_models import PackagePurchase
 from .packages_service import (
+    activate_direct_package_by_teacher,
     book_lesson_with_package,
     cancel_package_and_refund,
     create_package_purchase,
@@ -31,6 +32,7 @@ class PackagePurchaseSerializer(serializers.ModelSerializer):
             "offer_id",
             "status",
             "payment_status",
+            "pricing_policy_version",
             "total_lessons",
             "duration_minutes",
             "currency",
@@ -174,3 +176,34 @@ class PackageCancelView(APIView):
         payload = PackagePurchaseSerializer(updated).data
         payload["refund_amount_usd"] = str(refund_amount)
         return Response(payload)
+
+
+class TeacherPackageListView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        qs = (
+            PackagePurchase.objects.filter(teacher__membership__user=request.user)
+            .select_related("teacher", "teacher__membership__user", "offer")
+            .order_by("-created_at")
+        )
+        return Response(PackagePurchaseSerializer(qs, many=True).data)
+
+
+class TeacherPackageActivateView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, pk: int):
+        pkg = get_object_or_404(
+            PackagePurchase.objects.select_related("teacher", "teacher__membership__user", "offer"),
+            pk=pk,
+        )
+        try:
+            updated = activate_direct_package_by_teacher(
+                pkg,
+                teacher_user=request.user,
+                note=str(request.data.get("note") or ""),
+            )
+        except BookingError as exc:
+            return Response({"detail": str(exc)}, status=exc.status_code)
+        return Response(PackagePurchaseSerializer(updated).data)

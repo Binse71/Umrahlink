@@ -333,3 +333,10 @@ from .phase54_models import (  # noqa: E402, F401
     LearnReview,
     LearnerProfile,
 )
+from .learning_models import (  # noqa: E402, F401
+    HomeworkAssignment,
+    HomeworkSubmission,
+    LearningGoal,
+    LearningResource,
+    LessonNote,
+)

@@ -191,6 +191,8 @@ def normalize_credentials_summary(value):
 
 
 class UserSerializer(serializers.ModelSerializer):
+    capabilities = serializers.SerializerMethodField()
+
     class Meta:
         model = User
         fields = (
@@ -201,12 +203,36 @@ class UserSerializer(serializers.ModelSerializer):
             "last_name",
             "phone_number",
             "role",
+            "active_workspace_mode",
+            "capabilities",
             "is_banned",
             "is_active",
             "is_staff",
             "is_superuser",
         )
-        read_only_fields = ("id", "role", "is_banned", "is_active", "is_staff", "is_superuser")
+        read_only_fields = (
+            "id",
+            "role",
+            "active_workspace_mode",
+            "capabilities",
+            "is_banned",
+            "is_active",
+            "is_staff",
+            "is_superuser",
+        )
+
+    def get_capabilities(self, obj):
+        memberships = [
+            {"division": m.division, "status": m.status}
+            for m in obj.division_memberships.all().order_by("division")
+        ]
+        return {
+            "can_buy": bool(not obj.is_staff_account and not obj.is_banned),
+            "is_staff": bool(obj.is_staff_account),
+            "has_provider_record": bool(obj.has_provider_record),
+            "approved_divisions": [m["division"] for m in memberships if m["status"] == "APPROVED"],
+            "memberships": memberships,
+        }
 
 
 class ProviderProfileSerializer(serializers.ModelSerializer):
@@ -467,7 +493,19 @@ class ProviderRegisterSerializer(BaseRegisterSerializer):
         years_experience = validated_data.pop("years_experience", 0)
         credentials_summary = validated_data.pop("credentials_summary", "")
 
-        user = User.objects.create_user(role=User.Role.PROVIDER, **validated_data)
+        user = User.objects.create_user(
+            role=User.Role.PROVIDER,
+            active_workspace_mode=User.WorkspaceMode.PROVIDER,
+            **validated_data,
+        )
+        CustomerProfile.objects.get_or_create(user=user)
+        from core.models import Division, ProviderMembership
+
+        ProviderMembership.objects.get_or_create(
+            user=user,
+            division=Division.UMRAH,
+            defaults={"status": ProviderMembership.Status.PENDING},
+        )
         profile = ProviderProfile.objects.create(
             user=user,
             professional_name=professional_name,

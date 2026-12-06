@@ -61,3 +61,27 @@ export function setStoredUser(user: ApiUser) {
   }
   window.localStorage.setItem(USER_KEY, JSON.stringify(user));
 }
+
+const AUTH_LOOP_PREFIXES = ["/signin", "/signup", "/auth", "/password"];
+
+export function isSafeInternalPath(rawPath: string | null | undefined): rawPath is string {
+  if (!rawPath) return false;
+  if (!rawPath.startsWith("/") || rawPath.startsWith("//") || rawPath.includes("\\")) {
+    return false;
+  }
+  const lower = rawPath.toLowerCase();
+  return !AUTH_LOOP_PREFIXES.some((prefix) => lower === prefix || lower.startsWith(`${prefix}/`) || lower.startsWith(`${prefix}?`));
+}
+
+export function buildSignInUrl(nextPath?: string | null): string {
+  const candidate =
+    nextPath !== undefined
+      ? nextPath
+      : typeof window !== "undefined"
+      ? `${window.location.pathname}${window.location.search}`
+      : null;
+  if (isSafeInternalPath(candidate)) {
+    return `/signin?next=${encodeURIComponent(candidate)}`;
+  }
+  return "/signin";
+}

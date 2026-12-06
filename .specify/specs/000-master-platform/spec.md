@@ -84,3 +84,9 @@
 | **Package Expiration** | Legacy `Implementation-Plan.md` bullet vs. Revision 3 `LL-POL-007` | **Resolved:** No fixed expiration (`LL-POL-007` wins) |
 | **Umrah Gateway Refunds** | Legacy `bookings/views.py` cancel sets refunded state without verified gateway refund parity in all paths | Audit & reconcile at **Q04** before Phase 5/8 sign-off |
 | **External & Policy Gates** | `Q01`–`Q12` (Model B legality, partial-refund expense split, payout corridors `SAUDI_BANK`/`MPESA`/`USDT`, Umrah refund mapping, Requests on-site/extra-scope, Learn 48h dispute anchor & trial messaging, Requests 24h/7d clock anchors, Typography/assets, Child safeguarding activation, Google OAuth verification, Original 148-section prompt recovery, Storage/file limits/retention/SLA) | Preserved as explicit gates; do not invent policies or activate gated features |
+
+
+## Phase 11 Addendum — Free Marketplace & Voluntary Support
+- **FR-11-01 (Zero-Commission Direct Bookings):** New Umrah, Link Learn, and Link Requests bookings/orders/packages default to `v3_free_direct` (`0%` commission, `DIRECT_ARRANGEMENT` / `DIRECT_PAYMENT`), confirming directly on provider acceptance without platform Stripe checkout or ledger liabilities.
+- **FR-11-02 (Voluntary Contributions):** `/support-us` (`GET /api/v2/contributions/config/`, `POST /api/v2/contributions/checkout/`, `POST /api/v2/contributions/webhook/`, `GET /api/v2/staff/contributions/`) handles isolated commercial support contributions, gated by `CONTRIBUTIONS_LIVE_ENABLED`.
+- **FR-11-03 (2FA QR & Recovery):** `UserTwoFactorConfig.recovery_codes_hashes` + `TwoFactorSetupCard` provide scannable QR setup, copyable key, 6-digit verification, and 8 one-time recovery codes.

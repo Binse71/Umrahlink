@@ -28,9 +28,18 @@ function resolveFallbackApiBaseUrl(primaryBaseUrl: string) {
 }
 
 export type UserRole = "CUSTOMER" | "PROVIDER" | "ADMIN";
+export type WorkspaceMode = "CUSTOMER" | "PROVIDER";
 export type ServiceType = "UMRAH_BADAL" | "ZIYARAH_GUIDE" | "UMRAH_ASSISTANT";
 export type CityScope = "MAKKAH" | "MADINAH";
 export type PaymentMethod = "CARD" | "APPLE_PAY";
+
+export interface UserCapabilities {
+  can_buy: boolean;
+  is_staff: boolean;
+  has_provider_record: boolean;
+  approved_divisions: string[];
+  memberships: Array<{ division: string; status: string }>;
+}
 
 export interface ApiUser {
   id: number;
@@ -40,6 +49,8 @@ export interface ApiUser {
   last_name: string;
   phone_number: string;
   role: UserRole;
+  active_workspace_mode?: WorkspaceMode;
+  capabilities?: UserCapabilities;
   is_banned: boolean;
   is_active: boolean;
   is_staff: boolean;
@@ -527,11 +538,14 @@ async function request<T>(
       const currentPath = `${window.location.pathname}${window.location.search}`;
       const inAuthArea =
         currentPath.startsWith("/signin") ||
+        currentPath.startsWith("/signup") ||
         currentPath.startsWith("/auth") ||
         currentPath.startsWith("/password/");
       if (!inAuthArea) {
         window.localStorage.removeItem("umrah_link_token");
         window.localStorage.removeItem("umrah_link_user");
+        window.sessionStorage.removeItem("umrah_link_token");
+        window.sessionStorage.removeItem("umrah_link_user");
         const next = encodeURIComponent(currentPath || "/dashboard");
         window.location.replace(`/signin?session_expired=1&next=${next}`);
       }
@@ -540,6 +554,226 @@ async function request<T>(
   }
 
   return data as T;
+}
+
+export function registerUnified(payload: {
+  username: string;
+  email: string;
+  password: string;
+  password_confirm: string;
+  first_name?: string;
+  last_name?: string;
+  phone_number?: string;
+  workspace_mode?: WorkspaceMode;
+}) {
+  return request<AuthResponse>("/auth/register/", { method: "POST", body: payload, skipAuthRedirect: true });
+}
+
+export function updateWorkspaceMode(token: string, active_workspace_mode: WorkspaceMode) {
+  return request<ApiUser>("/auth/workspace-mode/", {
+    method: "PATCH",
+    token,
+    body: { active_workspace_mode },
+  });
+}
+
+export function fetchUnifiedProviderApplyStatus(token: string) {
+  return request<{
+    divisions: Record<string, { id?: number; division: string; status: string; notes?: string }>;
+    reusable_documents: Array<{ id: string; category: string; original_filename: string; created_at: string }>;
+  }>("/v2/provider/apply/", { method: "GET", token });
+}
+
+export function submitUnifiedProviderApply(
+  token: string,
+  payload: {
+    divisions: string[];
+    display_name?: string;
+    bio?: string;
+    city?: string;
+    country?: string;
+    provider_type?: string;
+    document_id?: string;
+    notes?: string;
+  }
+) {
+  return request<{ applied: Array<{ division: string; status: string }> }>("/v2/provider/apply/", {
+    method: "POST",
+    token,
+    body: payload,
+  });
+}
+
+export function fetchCustomerOverview(token: string) {
+  return request<{
+    counts?: { upcoming_bookings: number; active_lessons: number; active_projects: number };
+    umrah_bookings: any[];
+    learn_bookings: any[];
+    learn_packages?: any[];
+    request_orders: any[];
+    quotation_requests?: any[];
+    two_factor?: { is_enabled: boolean; is_mandatory: boolean };
+  }>(
+    "/v2/account/customer-overview/",
+    { method: "GET", token }
+  );
+}
+
+export function fetchProviderOverview(token: string) {
+  return request<{
+    memberships: Record<string, string>;
+    division_details?: Record<string, {
+      division: string;
+      status: string;
+      notes?: string;
+      updated_at?: string | null;
+      profile_completed: boolean;
+      is_discoverable: boolean;
+    }>;
+    balances: Record<string, Record<string, string>>;
+    counts: {
+      umrah_bookings: number;
+      learn_lessons: number;
+      request_orders: number;
+      active_orders?: number;
+      upcoming_bookings?: number;
+      completed_services?: number;
+      approved_divisions?: number;
+    };
+    has_historical_finances?: boolean;
+    recent_activity?: Array<{
+      division: string;
+      id: number | string;
+      title: string;
+      status: string;
+      amount: string;
+      currency: string;
+      timestamp: string;
+    }>;
+    actions_requiring_attention?: Array<{
+      division: string;
+      type: string;
+      message: string;
+    }>;
+    two_factor?: { is_enabled: boolean; is_mandatory: boolean };
+    payout_configured?: boolean;
+  }>("/v2/account/provider-overview/", { method: "GET", token });
+}
+
+export function fetchUnifiedFinances(token: string, division: "ALL" | "UMRAH" | "LEARN" | "REQUESTS" = "ALL") {
+  return request<{
+    division: string;
+    has_historical_finances?: boolean;
+    summary: {
+      available: string;
+      pending: string;
+      reserved: string;
+      frozen: string;
+      total_withdrawn: string;
+      platform_fees: string;
+      lifetime_earnings: string;
+    };
+    earnings_by_division: Record<string, Record<string, string>>;
+    transactions: Array<{
+      id: string;
+      division: string;
+      entry_type: string;
+      bucket: string;
+      amount: string;
+      currency: string;
+      reference_id: string;
+      notes: string;
+      created_at: string;
+    }>;
+    withdrawals: Array<{
+      id: string;
+      division: string;
+      amount: string;
+      currency: string;
+      status: string;
+      payout_method: string;
+      created_at: string;
+      processed_at: string | null;
+    }>;
+    payout_configured: boolean;
+  }>(`/v2/account/finances/?division=${encodeURIComponent(division)}`, { method: "GET", token });
+}
+
+export function requestUnifiedWithdrawal(
+  token: string,
+  payload: { division: "UMRAH" | "LEARN" | "REQUESTS"; amount: string; payout_method?: string; idempotency_key?: string }
+) {
+  return request<any>("/v2/withdrawals/", {
+    method: "POST",
+    token,
+    body: {
+      division: payload.division,
+      amount: payload.amount,
+      payout_method: payload.payout_method || "",
+      idempotency_key: payload.idempotency_key || `wd-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    },
+  });
+}
+
+export interface UnifiedAccountSettings {
+  personal: {
+    id: number;
+    username: string;
+    email: string;
+    first_name: string;
+    last_name: string;
+    phone_number: string;
+    preferred_language: string;
+    active_workspace_mode: WorkspaceMode;
+  };
+  customer_profile: {
+    country: string;
+    city: string;
+    preferred_languages: string[];
+  };
+  memberships: Record<string, string>;
+  two_factor: { is_enabled: boolean; is_mandatory: boolean };
+  payout_configured: boolean;
+}
+
+export function fetchAccountSettings(token: string) {
+  return request<UnifiedAccountSettings>("/v2/account/settings/", { method: "GET", token });
+}
+
+export function updateAccountSettings(
+  token: string,
+  payload: {
+    personal?: Partial<UnifiedAccountSettings["personal"]>;
+    customer_profile?: Partial<UnifiedAccountSettings["customer_profile"]>;
+  }
+) {
+  return request<UnifiedAccountSettings>("/v2/account/settings/", {
+    method: "PATCH",
+    token,
+    body: payload,
+  });
+}
+
+export function fetchTwoFactorStatus(token: string) {
+  return request<{ is_enabled: boolean; verified_at?: string | null }>("/v2/auth/2fa/status/", {
+    method: "GET",
+    token,
+  });
+}
+
+export function setupTwoFactor(token: string) {
+  return request<{ secret: string; otpauth_uri: string }>("/v2/auth/2fa/setup/", {
+    method: "POST",
+    token,
+  });
+}
+
+export function verifyTwoFactor(token: string, code: string) {
+  return request<{ is_enabled: boolean; verified_at?: string | null }>("/v2/auth/2fa/verify/", {
+    method: "POST",
+    token,
+    body: { code },
+  });
 }
 
 export function login(payload: { username_or_email: string; password: string }) {
@@ -1203,6 +1437,24 @@ export function markAllNotificationsRead(token: string) {
     method: "POST",
     token,
   });
+}
+
+export function uploadPrivateDocument(
+  token: string,
+  payload: { division: string; category: string; file: File }
+) {
+  const formData = new FormData();
+  formData.append("division", payload.division);
+  formData.append("category", payload.category);
+  formData.append("file", payload.file);
+  return request<{ id: string | number; original_filename?: string; category?: string }>(
+    "/v2/documents/",
+    {
+      method: "POST",
+      token,
+      formData,
+    }
+  );
 }
 
 export function healthCheck() {

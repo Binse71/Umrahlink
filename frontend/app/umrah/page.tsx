@@ -3,15 +3,23 @@
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
+import { useEffect, useState } from "react";
 
 import AppTopNav from "@/components/AppTopNav";
 import { useLanguage } from "@/components/LanguageProvider";
 import SiteFooter from "@/components/SiteFooter";
+import { getStoredUser } from "@/lib/auth-client";
 import { withLocale } from "@/lib/i18n";
 
 export default function UmrahLandingPage() {
   const { locale } = useLanguage();
   const t = (en: string, ar: string) => withLocale(locale, en, ar);
+  const [umrahApproved, setUmrahApproved] = useState(false);
+
+  useEffect(() => {
+    const user = getStoredUser();
+    setUmrahApproved(Boolean(user?.capabilities?.approved_divisions?.includes("UMRAH")));
+  }, []);
 
   const services = [
     {
@@ -65,8 +73,8 @@ export default function UmrahLandingPage() {
                   <span>{t("Browse All Services", "تصفح جميع الخدمات")}</span>
                   <ArrowRight size={16} className="icon-directional" aria-hidden="true" />
                 </Link>
-                <Link href="/signup/provider" className="ul-btn ul-btn-outline">
-                  <span>{t("Become a Provider", "انضم كمزود خدمة")}</span>
+                <Link href={umrahApproved ? "/dashboard/provider/manage" : "/umrah/apply?returnTo=/umrah"} className="ul-btn ul-btn-outline">
+                  <span>{umrahApproved ? t("Manage Umrah Services", "إدارة خدمات العمرة") : t("Become a Provider", "انضم كمزود خدمة")}</span>
                 </Link>
               </div>
             </div>

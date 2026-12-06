@@ -263,7 +263,13 @@ class BookingSerializer(serializers.ModelSerializer):
         instance.save(update_fields=["notes", "updated_at"])
 
     def create(self, validated_data):
+        from django.conf import settings
+        from .models import PRICING_POLICY_V3_FREE_DIRECT
+
         meta = self._consume_umrah_badal_meta_input(validated_data)
+        if getattr(settings, "FREE_MARKETPLACE_DIRECT_PAYMENTS", True):
+            validated_data.setdefault("pricing_policy_version", PRICING_POLICY_V3_FREE_DIRECT)
+            validated_data.setdefault("escrow_status", Booking.EscrowStatus.DIRECT_ARRANGEMENT)
         instance = super().create(validated_data)
         if instance.is_umrah_badal_booking():
             self._write_umrah_badal_meta_to_notes(instance=instance, meta=meta)
@@ -294,6 +300,9 @@ class BookingSerializer(serializers.ModelSerializer):
             processing_fee = Decimal(str(booking.processing_fee_amount or "0.00")).quantize(Decimal("0.01"))
         except Exception:
             processing_fee = Decimal("0.00")
+
+        if booking.pricing_policy_version == "v3_free_direct":
+            return Decimal("0.00"), Decimal("0.00"), subtotal.quantize(Decimal("0.01"))
 
         if booking.pricing_policy_version == PRICING_POLICY_V1_LEGACY:
             try:

@@ -28,6 +28,8 @@ import {
   listBookingEvents,
   listReviews,
   logout,
+  presignUmrahBadalEvidenceUpload,
+  registerUmrahBadalEvidenceUpload,
   uploadUmrahBadalEvidence,
   updateBookingStatus,
   verifyStripePayment,
@@ -278,11 +280,34 @@ export default function BookingDetailsPage() {
         throw new Error(t("Please sign in first.", "يرجى تسجيل الدخول أولاً."));
       }
 
-      await uploadUmrahBadalEvidence(token, booking.id, {
+      const presign = await presignUmrahBadalEvidenceUpload(token, booking.id, {
         evidence_type: stageType,
-        video: selectedFile,
-        note: evidenceNotes[stageType] || "",
+        filename: selectedFile.name,
+        content_type: selectedFile.type || "video/mp4",
+        size_bytes: selectedFile.size,
       });
+
+      if (presign.direct_upload_enabled && presign.upload_url && presign.key) {
+        const putRes = await fetch(presign.upload_url, {
+          method: "PUT",
+          headers: { "Content-Type": selectedFile.type || "video/mp4" },
+          body: selectedFile,
+        });
+        if (!putRes.ok) {
+          throw new Error(t("Direct video upload failed.", "فشل رفع الفيديو المباشر."));
+        }
+        await registerUmrahBadalEvidenceUpload(token, booking.id, {
+          evidence_type: stageType,
+          key: presign.key,
+          note: evidenceNotes[stageType] || "",
+        });
+      } else {
+        await uploadUmrahBadalEvidence(token, booking.id, {
+          evidence_type: stageType,
+          video: selectedFile,
+          note: evidenceNotes[stageType] || "",
+        });
+      }
       setMessage(
         t(
           `${pretty(stageType)} evidence uploaded successfully.`,

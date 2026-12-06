@@ -1044,6 +1044,48 @@ export function uploadUmrahBadalEvidence(
   });
 }
 
+export function presignUmrahBadalEvidenceUpload(
+  token: string,
+  bookingId: number,
+  payload: {
+    evidence_type: "MIQAT" | "TAWAF" | "SAYII" | "CUTTING_HAIR";
+    filename: string;
+    content_type: string;
+    size_bytes: number;
+  }
+) {
+  return request<{
+    direct_upload_enabled: boolean;
+    upload_url?: string;
+    key?: string;
+    expires_in_seconds?: number;
+  }>(`/bookings/${bookingId}/umrah_badal_evidence_presign/`, {
+    method: "POST",
+    token,
+    body: payload,
+  });
+}
+
+export function registerUmrahBadalEvidenceUpload(
+  token: string,
+  bookingId: number,
+  payload: {
+    evidence_type: "MIQAT" | "TAWAF" | "SAYII" | "CUTTING_HAIR";
+    key: string;
+    note?: string;
+  }
+) {
+  return request<{
+    evidence: BookingUmrahBadalEvidence;
+    evidence_complete: boolean;
+    required_types: string[];
+  }>(`/bookings/${bookingId}/umrah_badal_evidence_register/`, {
+    method: "POST",
+    token,
+    body: payload,
+  });
+}
+
 export function getUmrahBadalEvidenceDownloadUrl(token: string, bookingId: number, evidenceId: number) {
   return request<{ download_url: string; expires_in_seconds: number }>(
     `/bookings/${bookingId}/umrah_badal_evidence_download_url/?evidence_id=${evidenceId}`,

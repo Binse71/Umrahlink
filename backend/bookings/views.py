@@ -19,10 +19,15 @@ from rest_framework.views import APIView
 from accounts.models import User
 from core.models import SecurityAuditEvent
 from core.storage import (
+    ALLOWED_PROOF_VIDEO_EXTENSIONS,
     DEFAULT_SIGNED_URL_TTL_SECONDS,
+    MAX_PROOF_VIDEO_BYTES,
     delete_storage_file_safely,
     generate_r2_presigned_get,
+    generate_r2_presigned_put,
+    safe_download_filename,
     validate_proof_video_upload,
+    verify_r2_object_exists,
 )
 from disputes.models import Dispute
 from notifications.services import notify_booking_participants
@@ -629,6 +634,8 @@ class BookingViewSet(viewsets.ModelViewSet):
             booking.release_availability_slot()
             if booking.pricing_policy_version != "v3_free_direct":
                 sync_payout_ledger_for_booking(booking=booking, actor=request.user)
+            if booking.is_umrah_badal_booking():
+                self._purge_confirmed_proof_videos_for_booking(booking, actor=request.user)
 
         BookingStatusEvent.objects.create(
             booking=booking,
@@ -794,6 +801,8 @@ class BookingViewSet(viewsets.ModelViewSet):
             )
             if booking.pricing_policy_version != "v3_free_direct":
                 sync_payout_ledger_for_booking(booking=booking, actor=request.user)
+            if booking.is_umrah_badal_booking():
+                self._purge_confirmed_proof_videos_for_booking(booking, actor=request.user)
         else:
             notify_booking_participants(
                 booking=booking,
@@ -891,6 +900,148 @@ class BookingViewSet(viewsets.ModelViewSet):
             url = request.build_absolute_uri(evidence.video_upload.url)
         return Response({"download_url": url, "expires_in_seconds": DEFAULT_SIGNED_URL_TTL_SECONDS})
 
+    @staticmethod
+    def _purge_confirmed_proof_videos_for_booking(booking, *, actor=None) -> tuple[int, bool]:
+        has_open_dispute = Dispute.objects.filter(
+            booking=booking,
+            status__in=[Dispute.Status.OPEN, Dispute.Status.UNDER_REVIEW],
+        ).exists()
+        if booking.status != Booking.Status.COMPLETED or has_open_dispute:
+            return 0, has_open_dispute
+        evidence_items = list(booking.umrah_badal_evidence_items.all())
+        if not evidence_items or not all(item.customer_download_confirmed for item in evidence_items):
+            return 0, has_open_dispute
+        now = timezone.now()
+        deleted_count = 0
+        for item in evidence_items:
+            if item.video_deleted_at is None:
+                delete_storage_file_safely(item.video_upload)
+                item.video_upload = ""
+                item.video_deleted_at = now
+                item.save(update_fields=["video_upload", "video_deleted_at", "updated_at"])
+                deleted_count += 1
+        if deleted_count > 0:
+            SecurityAuditEvent.objects.create(
+                actor=actor,
+                action="PROOF_VIDEOS_DELETED",
+                target_type="booking",
+                target_id=str(booking.id),
+                metadata={"booking_reference": booking.reference, "deleted_count": deleted_count},
+            )
+        return deleted_count, has_open_dispute
+
+    @action(detail=True, methods=["post"], url_path="umrah_badal_evidence_presign")
+    def umrah_badal_evidence_presign(self, request, pk=None):
+        booking = self.get_object()
+        self._check_participant(booking)
+        if not booking.is_umrah_badal_booking():
+            raise ValidationError("This endpoint is only for Umrah Badal bookings.")
+        if request.user.id != booking.provider.user_id:
+            raise PermissionDenied("Only the assigned provider can upload Umrah Badal evidence.")
+        if booking.status in {Booking.Status.CANCELLED, Booking.Status.REJECTED}:
+            raise ValidationError("Cannot upload evidence for cancelled or rejected bookings.")
+
+        if not getattr(settings, "USE_R2_STORAGE", False):
+            return Response({"direct_upload_enabled": False})
+
+        evidence_type = str(request.data.get("evidence_type") or "").strip().upper()
+        if evidence_type not in BookingUmrahBadalEvidence.EvidenceType.values:
+            raise ValidationError({"evidence_type": "Invalid evidence type."})
+
+        filename = safe_download_filename(str(request.data.get("filename") or "proof.mp4"))
+        import os
+        ext = os.path.splitext(filename)[1].lower()
+        if ext not in ALLOWED_PROOF_VIDEO_EXTENSIONS:
+            raise ValidationError({"filename": "Unsupported video format. Allowed: MP4, MOV, WebM."})
+
+        try:
+            size_bytes = int(request.data.get("size_bytes") or 0)
+        except (TypeError, ValueError):
+            size_bytes = 0
+        if size_bytes <= 0 or size_bytes > MAX_PROOF_VIDEO_BYTES:
+            raise ValidationError({"size_bytes": "Proof video must be between 1 byte and 150 MB."})
+
+        content_type = str(request.data.get("content_type") or "video/mp4").strip() or "video/mp4"
+        import uuid
+        today = timezone.now().strftime("%Y/%m/%d")
+        key = f"bookings/umrah_badal_evidence/{today}/{booking.id}_{evidence_type.lower()}_{uuid.uuid4().hex[:12]}{ext}"
+        upload_url = generate_r2_presigned_put(
+            bucket_name=settings.R2_PROOF_BUCKET,
+            key=key,
+            content_type=content_type,
+            expires_in=DEFAULT_SIGNED_URL_TTL_SECONDS,
+        )
+        return Response(
+            {
+                "direct_upload_enabled": True,
+                "upload_url": upload_url,
+                "key": key,
+                "expires_in_seconds": DEFAULT_SIGNED_URL_TTL_SECONDS,
+            }
+        )
+
+    @action(detail=True, methods=["post"], url_path="umrah_badal_evidence_register")
+    def umrah_badal_evidence_register(self, request, pk=None):
+        booking = self.get_object()
+        self._check_participant(booking)
+        if not booking.is_umrah_badal_booking():
+            raise ValidationError("This endpoint is only for Umrah Badal bookings.")
+        if request.user.id != booking.provider.user_id:
+            raise PermissionDenied("Only the assigned provider can upload Umrah Badal evidence.")
+        if not getattr(settings, "USE_R2_STORAGE", False):
+            raise ValidationError("Direct R2 upload registration is only available when R2 storage is enabled.")
+
+        evidence_type = str(request.data.get("evidence_type") or "").strip().upper()
+        if evidence_type not in BookingUmrahBadalEvidence.EvidenceType.values:
+            raise ValidationError({"evidence_type": "Invalid evidence type."})
+
+        key = str(request.data.get("key") or "").strip()
+        expected_prefix = f"bookings/umrah_badal_evidence/"
+        if not key.startswith(expected_prefix) or f"/{booking.id}_{evidence_type.lower()}_" not in key:
+            raise ValidationError({"key": "Invalid proof video storage key."})
+
+        head = verify_r2_object_exists(bucket_name=settings.R2_PROOF_BUCKET, key=key)
+        if not head or int(head.get("ContentLength", 0)) <= 0:
+            raise ValidationError("Uploaded proof video object was not found in R2 storage.")
+        if int(head.get("ContentLength", 0)) > MAX_PROOF_VIDEO_BYTES:
+            raise ValidationError("Uploaded proof video exceeds maximum allowed size.")
+
+        existing_evidence = BookingUmrahBadalEvidence.objects.filter(
+            booking=booking,
+            evidence_type=evidence_type,
+        ).first()
+        if existing_evidence and existing_evidence.video_upload and existing_evidence.video_upload.name != key:
+            delete_storage_file_safely(existing_evidence.video_upload)
+
+        evidence, _ = BookingUmrahBadalEvidence.objects.update_or_create(
+            booking=booking,
+            evidence_type=evidence_type,
+            defaults={
+                "uploaded_by": request.user,
+                "video_upload": key,
+                "note": str(request.data.get("note") or "")[:255],
+                "video_deleted_at": None,
+                "customer_download_confirmed": False,
+                "customer_download_confirmed_at": None,
+            },
+        )
+        notify_booking_participants(
+            booking=booking,
+            title="Umrah Badal evidence uploaded",
+            body=f"{evidence_type.replace('_', ' ').title()} video evidence uploaded for booking {booking.reference}.",
+            actor=request.user,
+            metadata={"evidence_type": evidence_type, "booking_id": booking.id},
+        )
+        booking.refresh_from_db()
+        return Response(
+            {
+                "evidence": BookingUmrahBadalEvidenceSerializer(evidence, context={"request": request}).data,
+                "evidence_complete": booking.has_required_umrah_badal_evidence(),
+                "required_types": [choice[0] for choice in BookingUmrahBadalEvidence.EvidenceType.choices],
+            },
+            status=status.HTTP_201_CREATED,
+        )
+
     @action(detail=True, methods=["post"], url_path="confirm_umrah_badal_download")
     def confirm_umrah_badal_download(self, request, pk=None):
         booking = self.get_object()
@@ -913,28 +1064,7 @@ class BookingViewSet(viewsets.ModelViewSet):
                     item.customer_downloaded_at = now
                 item.save(update_fields=["customer_download_confirmed", "customer_download_confirmed_at", "customer_downloaded_at", "updated_at"])
 
-        has_open_dispute = Dispute.objects.filter(
-            booking=booking,
-            status__in=[Dispute.Status.OPEN, Dispute.Status.UNDER_REVIEW],
-        ).exists()
-
-        deleted_count = 0
-        if booking.status == Booking.Status.COMPLETED and not has_open_dispute:
-            for item in evidence_items:
-                if item.video_deleted_at is None:
-                    delete_storage_file_safely(item.video_upload)
-                    item.video_upload = ""
-                    item.video_deleted_at = now
-                    item.save(update_fields=["video_upload", "video_deleted_at", "updated_at"])
-                    deleted_count += 1
-            if deleted_count > 0:
-                SecurityAuditEvent.objects.create(
-                    actor=request.user,
-                    action="PROOF_VIDEOS_DELETED",
-                    target_type="booking",
-                    target_id=str(booking.id),
-                    metadata={"booking_reference": booking.reference, "deleted_count": deleted_count},
-                )
+        deleted_count, has_open_dispute = self._purge_confirmed_proof_videos_for_booking(booking, actor=request.user)
 
         return Response(
             {

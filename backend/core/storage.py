@@ -247,3 +247,11 @@ def generate_r2_presigned_get(
         safe_name = safe_download_filename(download_filename)
         params["ResponseContentDisposition"] = f'attachment; filename="{safe_name}"'
     return client.generate_presigned_url("get_object", Params=params, ExpiresIn=expires_in)
+
+
+def verify_r2_object_exists(*, bucket_name: str, key: str) -> dict | None:
+    try:
+        client = get_r2_boto_client()
+        return client.head_object(Bucket=bucket_name, Key=key)
+    except Exception:
+        return None

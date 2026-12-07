@@ -35,7 +35,7 @@ export default function StudentLearnBookingsPage() {
   const loadData = useCallback(async () => {
     const token = getAuthToken();
     if (!token) {
-      setErrorMsg(t("Please sign in to view your Link Learn bookings.", "يرجى تسجيل الدخول لعرض حجوزات لينك ليرن."));
+      setErrorMsg(t("Please sign in to view your Link Learn bookings.", "يرجى تسجيل الدخول لعرض حجوزات لينك للتعلّم."));
       setLoading(false);
       return;
     }
@@ -129,7 +129,7 @@ export default function StudentLearnBookingsPage() {
           <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: 12, marginBottom: 24 }}>
             <div>
               <p style={{ margin: 0, fontSize: 12, fontWeight: 700, color: "#06452F", textTransform: "uppercase" }}>
-                {t("Link Learn", "لينك ليرن")}
+                {t("Link Learn", "لينك للتعلّم")}
               </p>
               <h1 style={{ margin: "6px 0 4px", fontSize: 30, color: "#1D1D1F" }}>
                 {t("My Lessons & Packages", "دروسي وباقاتي")}
@@ -167,7 +167,7 @@ export default function StudentLearnBookingsPage() {
                 {bookings.length === 0 ? (
                   <div className={styles.stepCard}>
                     <p style={{ margin: 0, color: "#52525B" }}>
-                      {t("You have no Link Learn lesson bookings yet.", "لا توجد لديك حجوزات دروس في لينك ليرن حتى الآن.")}
+                      {t("You have no Link Learn lesson bookings yet.", "لا توجد لديك حجوزات دروس في لينك للتعلّم حتى الآن.")}
                     </p>
                   </div>
                 ) : (
@@ -185,11 +185,29 @@ export default function StudentLearnBookingsPage() {
                               </h3>
                               <p style={{ margin: 0, fontSize: 14, color: "#52525B" }}>
                                 {t("Teacher:", "المعلم:")} <strong>{b.teacher_name}</strong> ·{" "}
-                                {new Date(b.start_utc).toLocaleString()} ({b.duration_minutes} min)
+                                {new Date(b.start_utc).toLocaleString()} ({b.duration_minutes} {t("min", "دقيقة")})
                               </p>
                               <p style={{ margin: "6px 0 0", fontSize: 13, color: "#6B7280" }}>
-                                {b.is_trial ? t("Free Trial", "درس تجريبي مجاني") : `$${b.gross_amount_usd} USD`} ·{" "}
-                                {b.booking_status} · {b.payment_status}
+                                {b.is_trial && Number(b.gross_amount_usd) === 0
+                                  ? t("Free Trial", "درس تجريبي مجاني")
+                                  : b.is_trial
+                                    ? `${t("Trial Lesson", "درس تجريبي")} · $${b.gross_amount_usd} USD`
+                                    : `$${b.gross_amount_usd} USD`}{" "}
+                                ·{" "}
+                                {b.booking_status === "REQUESTED"
+                                  ? t("Requested", "تم إرسال الطلب")
+                                  : b.booking_status === "ACCEPTED_AWAITING_PAYMENT"
+                                    ? t("Accepted", "مقبول")
+                                    : b.booking_status === "CONFIRMED"
+                                      ? t("Confirmed", "مؤكد")
+                                      : b.booking_status === "COMPLETED"
+                                        ? t("Completed", "مكتمل")
+                                        : b.booking_status === "CANCELLED"
+                                          ? t("Cancelled", "ملغى")
+                                          : b.booking_status}
+                                {b.payment_status === "DIRECT_PAYMENT"
+                                  ? ` · ${t("Direct payment", "دفع مباشر")}`
+                                  : ""}
                               </p>
                             </div>
                             <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
@@ -298,7 +316,11 @@ export default function StudentLearnBookingsPage() {
                             </h3>
                             <p style={{ margin: 0, fontSize: 14, color: "#52525B" }}>
                               {t("Teacher:", "المعلم:")} <strong>{p.teacher_name}</strong> · ${p.original_package_price_usd} USD ·{" "}
-                              {p.status}
+                              {p.status === "ACTIVE"
+                                ? t("Active", "نشطة")
+                                : p.status === "PENDING_PAYMENT"
+                                  ? t("Pending arrangement", "بانتظار الترتيب")
+                                  : p.status}
                             </p>
                             <p style={{ margin: "6px 0 0", fontSize: 13, color: "#06452F", fontWeight: 600 }}>
                               {t("Available:", "المتاح:")} {p.balances?.available ?? 0} ·{" "}

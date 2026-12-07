@@ -155,7 +155,7 @@ export default function DisputeDetailsPage() {
           <>
             <section className="panel detail-grid">
               <article className="summary-card">
-                <h1 className="page-title">{t("Dispute Case", "حالة النزاع")} #{dispute.id}</h1>
+                <h1 className="page-title">{t("Dispute Case", "قضية النزاع")} #{dispute.id}</h1>
                 <p className="page-sub mini">{t("Booking", "الحجز")}: {dispute.booking_reference}</p>
                 <div className="meta-row">
                   <span className={`status-pill status-${dispute.status.toLowerCase()}`}>{pretty(dispute.status)}</span>

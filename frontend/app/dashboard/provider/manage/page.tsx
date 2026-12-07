@@ -359,10 +359,12 @@ export default function UmrahProviderWorkspacePage() {
             {tab === "overview" ? (
               <>
                 <div className={ws.wsKpiGrid4}>
-                  <div className={ws.wsKpiCard}>
-                    <div className={ws.wsKpiLabel}>{t("Earnings", "الأرباح")}</div>
-                    <div className={ws.wsKpiValue}>${earningsUsd}</div>
-                  </div>
+                  {Number(earningsUsd) > 0 && (
+                    <div className={ws.wsKpiCard}>
+                      <div className={ws.wsKpiLabel}>{t("Historical earnings", "الأرباح السابقة")}</div>
+                      <div className={ws.wsKpiValue}>${earningsUsd}</div>
+                    </div>
+                  )}
                   <div className={ws.wsKpiCard}>
                     <div className={ws.wsKpiLabel}>{t("Upcoming bookings", "الحجوزات القادمة")}</div>
                     <div className={ws.wsKpiValue}>{upcomingBookingsCount}</div>

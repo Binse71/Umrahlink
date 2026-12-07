@@ -74,7 +74,19 @@ function RequestOrderWorkspaceInner() {
   }, [loadOrder]);
 
   const isCustomer = Boolean(order && currentUser && Number(currentUser.id) === Number(order.customer_id));
-  const isProvider = Boolean(order && currentUser && !isCustomer);
+  const isProvider = Boolean(
+    order &&
+      currentUser &&
+      !isCustomer &&
+      (order.provider_user_id
+        ? Number(currentUser.id) === Number(order.provider_user_id)
+        : currentUser.active_workspace_mode === "PROVIDER")
+  );
+  const messagingUnlocked = Boolean(
+    order &&
+      (order.payment_status === "PAID" ||
+        (order.payment_status === "DIRECT_PAYMENT" && !["REQUESTED", "REJECTED", "CANCELLED"].includes(order.order_status)))
+  );
 
   async function handleCheckout() {
     const token = getAuthToken();
@@ -92,7 +104,7 @@ function RequestOrderWorkspaceInner() {
     if (!token || !order) return;
     try {
       await approveRequestOrder(token, order.id);
-      setStatusMsg(t("Project explicitly approved. 3-day settlement hold started", "تم اعتماد المشروع صراحةً وبدأت فترة التسوية (٣ أيام)"));
+      setStatusMsg(t("Project completion approved.", "تم اعتماد اكتمال المشروع."));
       await loadOrder();
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : t("Approval failed", "تعذر اعتماد الطلب"));
@@ -155,7 +167,7 @@ function RequestOrderWorkspaceInner() {
               )}
               className={styles.btnGhost}
             >
-              {isArabic ? "→" : "←"} {isProvider ? t("Back to Provider Workspace", "العودة لمساحة مقدم الخدمة") : t("Back to Link Requests", "العودة إلى لينك ريكويستس")}
+              {isArabic ? "→" : "←"} {isProvider ? t("Back to Provider Workspace", "العودة لمساحة مقدم الخدمة") : t("Back to Link Requests", "العودة إلى لينك للطلبات")}
             </Link>
           </div>
 
@@ -226,8 +238,8 @@ function RequestOrderWorkspaceInner() {
                 {order.order_status === "DELIVERED" && (
                   <p className={styles.supportingText} style={{ marginTop: 12 }}>
                     {t(
-                      "Completion requires explicit customer approval. If a delivered order has no customer response for 7 days, the provider may request staff intervention (funds never auto-release).",
-                      "يتطلب الاكتمال موافقة العميل الصريحة. بعد مرور 7 أيام دون رد، يمكن لمقدم الخدمة طلب تدخل فريق الإدارة دون تحرير تلقائي للأموال."
+                      "Completion requires explicit customer approval. If a delivered order has no customer response for 7 days, the provider may request a staff status review.",
+                      "يتطلب الاكتمال موافقة العميل الصريحة. بعد مرور 7 أيام دون رد، يمكن لمقدم الخدمة طلب مراجعة الحالة من فريق الدعم."
                     )}
                   </p>
                 )}
@@ -287,7 +299,7 @@ function RequestOrderWorkspaceInner() {
                   <div className={styles.surfaceCard}>
                     <h2 className={styles.sectionTitle} style={{ marginBottom: 4 }}>{t("Project Milestones", "مراحل التقدم")}</h2>
                     <p className={styles.supportingText} style={{ marginBottom: 12 }}>
-                      {t("Progress tracking only — settlement stays protected until final approval.", "لمتابعة التقدم فقط — تظل التسوية محمية حتى الاعتماد النهائي.")}
+                      {t("Progress tracking only — milestones help both parties follow delivery stages.", "لمتابعة التقدم فقط — تساعد المراحل الطرفين على متابعة سير التسليم.")}
                     </p>
                     {Array.isArray(order.milestones) && order.milestones.length > 0 ? (
                       <div className={styles.stackSm}>
@@ -351,9 +363,9 @@ function RequestOrderWorkspaceInner() {
                 <div className={styles.stackMd}>
                   <div className={styles.surfaceCard}>
                     <h2 className={styles.sectionTitle} style={{ marginBottom: 12 }}>{t("Project Communication", "المراسلات")}</h2>
-                    {order.payment_status !== "PAID" ? (
+                    {!messagingUnlocked ? (
                       <p className={styles.supportingText}>
-                        {t("Messaging unlocks after secure Stripe payment is confirmed.", "تُفتح المراسلة بعد تأكيد الدفع الآمن عبر Stripe.")}
+                        {t("Messaging unlocks once the provider accepts the order.", "تُفتح المراسلة بعد قبول مقدم الخدمة للطلب.")}
                       </p>
                     ) : (
                       <>

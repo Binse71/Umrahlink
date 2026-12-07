@@ -190,8 +190,8 @@ function MessagesInboxContent() {
           <h1 className={ws.wsTitle}>{t("Messages", "الرسائل")}</h1>
           <p className={ws.wsSubtitle}>
             {t(
-              "Communicate directly with your bookings and service providers after confirmation.",
-              "تواصل مباشرة مع أطراف حجوزاتك وخدماتك بعد التأكيد."
+              "Communicate directly with customers and service providers after booking confirmation.",
+              "تواصل مباشرة مع العملاء ومقدمي الخدمات بعد تأكيد الحجز."
             )}
           </p>
         </div>

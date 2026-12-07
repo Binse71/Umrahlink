@@ -209,8 +209,8 @@ function ServiceDetailsInner() {
                 </h2>
                 <p style={{ color: "var(--ul-muted)", fontSize: "0.9rem", lineHeight: 1.6 }}>
                   {t(
-                    "Providers have 24 hours to accept your request. If a paid booking is not accepted within 24 hours, it is cancelled and refunded automatically.",
-                    "يمتلك المزود 24 ساعة لقبول طلبك. وإذا لم يتم قبول الحجز المدفوع خلال 24 ساعة، يُلغى تلقائياً ويُعاد المبلغ."
+                    "Providers have 24 hours to accept your booking request. If not accepted within 24 hours, the request expires automatically.",
+                    "يمتلك المزود 24 ساعة لقبول طلب الحجز. وإذا لم يُقبل خلال 24 ساعة، يُلغى الطلب تلقائياً."
                   )}
                 </p>
               </section>
@@ -221,7 +221,7 @@ function ServiceDetailsInner() {
                 </h2>
                 {reviews.length === 0 ? (
                   <p style={{ color: "var(--ul-muted)", fontSize: "0.9rem" }}>
-                    {t("No verified reviews for this service yet", "لا توجد تقييمات معتمدة لهذه الخدمة حتى الآن")}
+                    {t("No reviews for this service yet", "لا توجد تقييمات لهذه الخدمة حتى الآن")}
                   </p>
                 ) : (
                   <div style={{ display: "flex", flexDirection: "column", gap: "1.25rem" }}>
@@ -287,8 +287,8 @@ function ServiceDetailsInner() {
 
               <p style={{ color: "var(--ul-muted)", fontSize: "0.78rem", lineHeight: 1.5, marginTop: "0.85rem" }}>
                 {t(
-                  "You pay the provider's service price (plus any applicable processing fee disclosed at checkout)",
-                  "تدفع سعر الخدمة المحدد من المزود (مضافاً إليه أي رسوم معالجة مطبقة ومفصح عنها عند الدفع)"
+                  "You arrange payment directly with the provider after booking confirmation",
+                  "تُرتّب عملية الدفع مباشرة مع المزود بعد تأكيد الحجز"
                 )}
               </p>
             </aside>

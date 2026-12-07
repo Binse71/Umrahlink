@@ -96,8 +96,8 @@ export default function HomePage() {
               </h1>
               <p className={styles.heroCopy}>
                 {t(
-                  "Pilgrimage support, personal learning and professional expertise — free to join, 0% platform commission, direct payments",
-                  "دعم العمرة والتعلّم الشخصي والخبرة المهنية — انضمام مجاني وعمولة منصة 0% ومدفوعات مباشرة"
+                  "Discover pilgrimage support, personalised learning and professional expertise — all in one place",
+                  "اكتشف دعم العمرة والتعلّم الشخصي والخبرة المهنية — في مكان واحد"
                 )}
               </p>
               <div className={styles.heroActions}>
@@ -144,7 +144,7 @@ export default function HomePage() {
                   <div>
                     <h2 className={styles.divisionTitle}>{t("Umrah Services", "خدمات العمرة")}</h2>
                     <p className={styles.divisionDesc}>
-                      {t("Trusted support for your spiritual journey", "دعم موثوق لرحلتك الإيمانية")}
+                      {t("Your spiritual journey, supported", "رحلتك الإيمانية بدعم موثوق")}
                     </p>
                   </div>
                   <span className={styles.divisionArrow} aria-hidden="true">
@@ -193,7 +193,7 @@ export default function HomePage() {
                   <div>
                     <h2 className={styles.divisionTitle}>{t("Link Requests", "لينك للطلبات")}</h2>
                     <p className={styles.divisionDesc}>
-                      {t("One request, endless possibilities", "طلب واحد، إمكانات لا محدودة")}
+                      {t("One request. Endless possibilities", "طلب واحد. إمكانات لا محدودة")}
                     </p>
                     <span className={styles.divisionStatus}>{t("Live Marketplace", "السوق متاح الآن")}</span>
                   </div>
@@ -220,8 +220,8 @@ export default function HomePage() {
               <div className={styles.trustItem}>
                 <Lock size={20} strokeWidth={1.6} className={styles.trustIcon} aria-hidden="true" />
                 <div>
-                  <h3>{t("Secure Payments", "مدفوعات آمنة")}</h3>
-                  <p>{t("Processed securely through Stripe checkout", "تُعالج بأمان عبر بوابة الدفع Stripe")}</p>
+                  <h3>{t("Direct Payments", "مدفوعات مباشرة")}</h3>
+                  <p>{t("Arranged directly between you and your provider", "تُرتّب مباشرة بينك وبين مقدم الخدمة")}</p>
                 </div>
               </div>
               <div className={styles.trustItem}>
@@ -326,7 +326,7 @@ export default function HomePage() {
               </div>
             ) : !loadingServices && (
               <p className={styles.emptyInline}>
-                {t("View active provider listings and availability directly in the", "استعرض قوائم المزودين المتاحة مباشرة في")}
+                {t("View active provider listings and availability directly in the", "استعرض قوائم المزودين المتاحة مباشرة في")}{" "}
                 <Link href="/marketplace" className={styles.emptyInlineLink}>
                   {t("Umrah Services marketplace", "سوق خدمات العمرة")}
                 </Link>
@@ -387,7 +387,7 @@ export default function HomePage() {
               <div>
                 <span className={styles.comingSoonText}>{t("Link Requests", "لينك للطلبات")}</span>
                 <h2 id="requests-section-title" className={styles.sectionTitle}>
-                  {t("One request, endless possibilities", "طلب واحد، إمكانات لا محدودة")}
+                  {t("One request. Endless possibilities", "طلب واحد. إمكانات لا محدودة")}
                 </h2>
                 <p className={styles.sectionLead}>
                   {t(
@@ -418,8 +418,8 @@ export default function HomePage() {
                 </h2>
                 <p>
                   {t(
-                    "Provider registration is open now for verified Umrah Services providers. Teacher and professional service onboarding will open with Link Learn and Link Requests.",
-                    "التسجيل متاح الآن لمزودي خدمات العمرة المعتمدين، وسيُفتح تسجيل المعلمين ومزودي الخدمات المهنية مع إطلاق قسمي لينك للتعلّم ولينك للطلبات."
+                    "Provider applications are open now across Umrah Services, Link Learn, and Link Requests",
+                    "طلبات الانضمام كمزود خدمة متاحة الآن عبر خدمات العمرة ولينك للتعلّم ولينك للطلبات"
                   )}
                 </p>
               </div>
@@ -445,12 +445,12 @@ export default function HomePage() {
             >
               <div>
                 <strong style={{ fontSize: 15, color: "#1d1d1f" }}>
-                  {t("Help us keep Umrah Link free", "ساعدنا في إبقاء عمرة لينك مجانياً")}
+                  {t("Help us keep connecting people", "ساعدنا في مواصلة ربط الناس")}
                 </strong>
                 <p style={{ margin: "4px 0 0", fontSize: 14, color: "var(--ul-muted)" }}>
                   {t(
-                    "0% commission marketplace — supported voluntarily by our community.",
-                    "سوق بعمولة 0% — مدعوم طوعياً من مجتمعنا."
+                    "Your voluntary contribution helps us maintain and improve Umrah Link, keeping the platform accessible to everyone",
+                    "تساعد مساهمتك الطوعية في صيانة عمرة لينك وتطويرها لإبقاء المنصة متاحة للجميع"
                   )}
                 </p>
               </div>

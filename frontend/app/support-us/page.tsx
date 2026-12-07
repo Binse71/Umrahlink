@@ -130,12 +130,12 @@ function SupportUsInner() {
               />
             </div>
             <h1 style={{ margin: "0 0 12px", fontSize: "clamp(30px, 4vw, 38px)", fontWeight: 700, color: "#1d1d1f", letterSpacing: "-0.02em" }}>
-              {t("Help us keep Umrah Link free", "ساعدنا في إبقاء عمرة لينك مجانياً")}
+              {t("Help us keep connecting people", "ساعدنا في مواصلة ربط الناس")}
             </h1>
             <p style={{ margin: "0 auto", maxWidth: 540, fontSize: 16, color: "#52525b", lineHeight: 1.6 }}>
               {t(
-                "Your voluntary support helps maintain platform infrastructure, community safety, and free marketplace access for providers and families worldwide.",
-                "يساعد دعمك الطوعي في الحفاظ على البنية التحتية للمنصة وسلامة المجتمع وإبقاء السوق مجانياً لمقدمي الخدمات والعائلات حول العالم."
+                "Your voluntary contribution helps us maintain and improve Umrah Link, keeping the platform accessible to everyone.",
+                "تساعد مساهمتك الطوعية في صيانة عمرة لينك وتطويرها لإبقاء المنصة متاحة للجميع."
               )}
             </p>
           </header>
@@ -240,8 +240,8 @@ function SupportUsInner() {
               {!liveEnabled ? (
                 <div className={ws.wsAlertWarn} style={{ marginBottom: 0 }}>
                   {t(
-                    "Voluntary contributions are not yet open for payment. Umrah Link remains completely free to use.",
-                    "المساهمات الطوعية غير متاحة للدفع بعد. تظل منصة عمرة لينك مجانية بالكامل للجميع."
+                    "Voluntary contributions are not yet open for payment. Joining and browsing Umrah Link remains free, while providers set their own service prices.",
+                    "المساهمات الطوعية غير متاحة للدفع بعد. يظل الانضمام والتصفح مجاناً في عمرة لينك، بينما يحدد مقدمو الخدمات أسعارهم بأنفسهم."
                   )}
                 </div>
               ) : null}

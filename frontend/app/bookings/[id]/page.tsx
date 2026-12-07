@@ -239,10 +239,15 @@ export default function BookingDetailsPage() {
       const bothConfirmed = updated.provider_completed_confirmed_at && updated.customer_completed_confirmed_at;
       if (bothConfirmed) {
         setMessage(
-          t(
-            "Both confirmations received. Booking is completed and ready for admin escrow release.",
-            "تم تسجيل تأكيد الطرفين. الحجز مكتمل وجاهز لإفراج الإدارة عن الضمان."
-          )
+          isDirectBooking
+            ? t(
+                "Both confirmations received. Booking is completed.",
+                "تم تسجيل تأكيد الطرفين. تم إكمال الحجز."
+              )
+            : t(
+                "Both confirmations received. Booking is completed and ready for admin escrow release.",
+                "تم تسجيل تأكيد الطرفين. الحجز مكتمل وجاهز لإفراج الإدارة عن الضمان."
+              )
         );
       } else {
         setMessage(
@@ -644,6 +649,33 @@ export default function BookingDetailsPage() {
     const completedDone = booking.status === "COMPLETED";
     const escrowReleasedDone = booking.escrow_status === "RELEASED";
 
+    if (isDirectBooking) {
+      return [
+        {
+          id: "requested",
+          label: t("Booking requested", "تم إرسال طلب الحجز"),
+          done: true,
+          at: booking.created_at,
+        },
+        {
+          id: "accepted",
+          label: t("Provider accepted booking", "وافق المزود على الحجز"),
+          done: acceptedDone,
+        },
+        {
+          id: "in_progress",
+          label: t("Service in progress", "الخدمة قيد التنفيذ"),
+          done: inProgressDone,
+        },
+        {
+          id: "completed",
+          label: t("Both parties confirmed completion", "أكد الطرفان اكتمال الخدمة"),
+          done: completedDone && Boolean(booking.provider_completed_confirmed_at && booking.customer_completed_confirmed_at),
+          at: booking.completed_at,
+        },
+      ];
+    }
+
     return [
       {
         id: "requested",
@@ -720,20 +752,33 @@ export default function BookingDetailsPage() {
       <main className="container page-container">
         <section className="panel">
           <h1 className="page-title">{t("Booking Details", "تفاصيل الحجز")}</h1>
-          <p className="page-sub">{t("Manage booking progress, escrow state, messaging, disputes, and reviews.", "أدر تقدم الحجز وحالة الضمان والمحادثات والنزاعات والتقييمات.")}</p>
+          <p className="page-sub">
+            {isDirectBooking
+              ? t("Manage booking progress, direct payment coordination, messaging, disputes, and reviews.", "أدر تقدم الحجز وتنسيق الدفع المباشر والمحادثات والنزاعات والتقييمات.")
+              : t("Manage booking progress, escrow state, messaging, disputes, and reviews.", "أدر تقدم الحجز وحالة الضمان والمحادثات والنزاعات والتقييمات.")}
+          </p>
         </section>
         <section className="panel tip-panel">
-          <h2 className="section-title">{t("Payment & Progress Tips", "إرشادات الدفع والتقدم")}</h2>
+          <h2 className="section-title">{t("Progress & Communication Tips", "إرشادات التقدم والتواصل")}</h2>
           <ul className="checklist">
-            <li>{t("Use booking status and escrow status together to understand current stage.", "استخدم حالة الحجز وحالة الضمان معاً لفهم المرحلة الحالية.")}</li>
+            <li>
+              {isDirectBooking
+                ? t("Use booking status to follow each stage from request to completion.", "تابع حالة الحجز لمعرفة كل مرحلة من الطلب حتى الإتمام.")
+                : t("Use booking status and escrow status together to understand current stage.", "استخدم حالة الحجز وحالة الضمان معاً لفهم المرحلة الحالية.")}
+            </li>
             <li>{t("Open thread chat from this page to keep all communication tracked.", "افتح المحادثة من هذه الصفحة ليبقى التواصل موثقاً.")}</li>
             <li>{t("If something is wrong, open a dispute with clear evidence and timeline.", "إذا حدثت مشكلة افتح نزاعاً مع أدلة واضحة وتسلسل زمني.")}</li>
           </ul>
           <p className="notice warn">
-            {t(
-              "Warning: Keep payments and messages inside the platform for protection and support.",
-              "تحذير: أبقِ الدفع والرسائل داخل المنصة للحماية والدعم."
-            )}
+            {isDirectBooking
+              ? t(
+                  "Keep all service agreements inside Umrah Link Messages and never share passwords or sensitive banking credentials.",
+                  "وثّق جميع الاتفاقات داخل رسائل عمرة لينك ولا تشارك كلمات المرور أو البيانات البنكية الحساسة."
+                )
+              : t(
+                  "Warning: Keep payments and messages inside the platform for protection and support.",
+                  "تحذير: أبقِ الدفع والرسائل داخل المنصة للحماية والدعم."
+                )}
           </p>
         </section>
 
@@ -754,7 +799,11 @@ export default function BookingDetailsPage() {
                   <p className="page-sub mini">
                     {t("Service Price", "سعر الخدمة")}: {booking.subtotal_amount} {booking.service_currency}
                   </p>
-                  {booking.pricing_policy_version === "v1_legacy_4pct_split" ? (
+                  {isDirectBooking ? (
+                    <p className="page-sub mini">
+                      {t("Payment Arrangement", "ترتيب الدفع")}: {t("Direct between customer and provider", "مباشرة بين العميل ومقدم الخدمة")}
+                    </p>
+                  ) : booking.pricing_policy_version === "v1_legacy_4pct_split" ? (
                     <p className="page-sub mini">
                       {t("Legacy Platform Fee", "رسوم المنصة (السابقة)")}: {booking.platform_fee} {booking.service_currency}
                     </p>
@@ -1005,13 +1054,18 @@ export default function BookingDetailsPage() {
                   ) : null}
                   {needsOtherPartyConfirmation ? (
                     <p className="page-sub mini">
-                      {t(
-                        "Your completion confirmation is saved. Waiting for the other party before admin can release escrow.",
-                        "تم حفظ تأكيد الإكمال الخاص بك. ننتظر الطرف الآخر قبل أن تتمكن الإدارة من إفراج الضمان."
-                      )}
+                      {isDirectBooking
+                        ? t(
+                            "Your completion confirmation is saved. Waiting for the other party to confirm.",
+                            "تم حفظ تأكيد الإكمال الخاص بك. بانتظار تأكيد الطرف الآخر."
+                          )
+                        : t(
+                            "Your completion confirmation is saved. Waiting for the other party before admin can release escrow.",
+                            "تم حفظ تأكيد الإكمال الخاص بك. ننتظر الطرف الآخر قبل أن تتمكن الإدارة من إفراج الضمان."
+                          )}
                     </p>
                   ) : null}
-                  {booking.ready_for_escrow_release ? (
+                  {!isDirectBooking && booking.ready_for_escrow_release ? (
                     <p className="page-sub mini">
                       {t(
                         "Both confirmations are complete. Admin can now release escrow.",

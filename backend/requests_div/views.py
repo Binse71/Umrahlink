@@ -701,20 +701,31 @@ class OrderMessageListCreateView(APIView):
             return None
         return order
 
+    def _is_messaging_unlocked(self, order) -> bool:
+        if order.payment_status == RequestOrder.PaymentStatus.PAID:
+            return True
+        if order.payment_status == RequestOrder.PaymentStatus.DIRECT_PAYMENT:
+            return order.order_status not in (
+                RequestOrder.OrderStatus.REQUESTED,
+                RequestOrder.OrderStatus.REJECTED,
+                RequestOrder.OrderStatus.CANCELLED,
+            )
+        return False
+
     def get(self, request, pk: int):
         order = self._get_order(pk, request.user)
         if not order:
             return Response({"detail": "Access denied."}, status=status.HTTP_403_FORBIDDEN)
-        if order.payment_status != RequestOrder.PaymentStatus.PAID:
-            return Response({"detail": "Order workspace messaging opens after confirmed payment."}, status=status.HTTP_403_FORBIDDEN)
+        if not self._is_messaging_unlocked(order):
+            return Response({"detail": "Order workspace messaging opens once the provider accepts the order."}, status=status.HTTP_403_FORBIDDEN)
         return Response([{"id": m.id, "sender_id": m.sender_id, "body": m.body, "created_at": m.created_at} for m in order.messages.all()])
 
     def post(self, request, pk: int):
         order = self._get_order(pk, request.user)
         if not order:
             return Response({"detail": "Access denied."}, status=status.HTTP_403_FORBIDDEN)
-        if order.payment_status != RequestOrder.PaymentStatus.PAID:
-            return Response({"detail": "Order workspace messaging opens after confirmed payment."}, status=status.HTTP_403_FORBIDDEN)
+        if not self._is_messaging_unlocked(order):
+            return Response({"detail": "Order workspace messaging opens once the provider accepts the order."}, status=status.HTTP_403_FORBIDDEN)
         msg = RequestMessage.objects.create(order=order, sender=request.user, body=request.data["body"])
         return Response({"id": msg.id, "body": msg.body, "created_at": msg.created_at}, status=status.HTTP_201_CREATED)
 

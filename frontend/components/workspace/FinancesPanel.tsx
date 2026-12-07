@@ -149,7 +149,7 @@ export function FinancesPanel({
           <div className={styles.wsKpiValue}>${summary.total_withdrawn}</div>
         </div>
         <div className={styles.wsKpiCard}>
-          <div className={styles.wsKpiLabel}>{withLocale(locale, "Platform fees (8%)", "رسوم المنصة (8%)")}</div>
+          <div className={styles.wsKpiLabel}>{withLocale(locale, "Legacy platform fees", "رسوم المنصة السابقة")}</div>
           <div className={styles.wsKpiValue}>${summary.platform_fees}</div>
         </div>
       </div>

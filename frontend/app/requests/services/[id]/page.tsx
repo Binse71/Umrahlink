@@ -123,7 +123,7 @@ function RequestServiceDetailInner() {
         <div className={styles.container}>
           <div style={{ marginBottom: 20 }}>
             <Link href={backHref} className={styles.btnGhost}>
-              {isArabic ? "→" : "←"} {t("Back to Link Requests", "العودة إلى لينك ريكويستس")}
+              {isArabic ? "→" : "←"} {t("Back to Link Requests", "العودة إلى لينك للطلبات")}
             </Link>
           </div>
 
@@ -193,18 +193,18 @@ function RequestServiceDetailInner() {
                       1. {t("Submit your requirements for direct ordering. The professional reviews and manually accepts the order.", "أرسل متطلباتك للطلب المباشر، ويقوم مقدم الخدمة بمراجعتها وقبولها يدوياً.")}
                     </div>
                     <div className={styles.supportingText}>
-                      2. {t("Complete secure Stripe checkout once accepted and track project milestones in your workspace.", "أتمم الدفع الآمن عبر Stripe بعد القبول وتابع مراحل المشروع في مساحتك.")}
+                      2. {t("Arrange payment directly with the provider once accepted and track project milestones in your workspace.", "رتّب الدفع مباشرةً مع مقدم الخدمة بعد القبول وتابع مراحل المشروع في مساحتك.")}
                     </div>
                     <div className={styles.supportingText}>
-                      3. {t("Review protected deliverables, request included revisions and explicitly approve completion.", "راجع التسليمات المحمية واطلب التعديلات المشمولة ثم اعتمد الاكتمال صراحةً.")}
+                      3. {t("Review structured deliverables, request included revisions and explicitly approve completion.", "راجع التسليمات المنظّمة واطلب التعديلات المشمولة ثم اعتمد الاكتمال صراحةً.")}
                     </div>
                   </div>
                 </div>
 
-                {/* Genuine Customer Reviews */}
+                {/* Customer Reviews */}
                 <div className={styles.surfaceCard}>
                   <h2 className={styles.sectionTitle} style={{ marginBottom: 12 }}>
-                    {t("Verified Customer Reviews", "تقييمات العملاء الموثقة")}
+                    {t("Customer Reviews", "تقييمات العملاء")}
                   </h2>
                   {Array.isArray(service.reviews) && service.reviews.length > 0 ? (
                     <div className={styles.stackSm}>

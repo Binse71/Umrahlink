@@ -52,7 +52,7 @@ export default function TeachWithLinkLearnPage() {
               <div>
                 <span className={styles.eyebrow}>{t("TEACH ON LINK LEARN", "درّس في لينك للتعلّم")}</span>
                 <h1 className={styles.heroTitle}>
-                  {t("Share your knowledge. Shape someone's future.", "شارك علمك. واصنع أثراً في حياة متعلم.")}
+                  {t("Share your knowledge. Shape someone's future", "شارك علمك واصنع أثراً في حياة متعلم")}
                 </h1>
                 <p className={styles.heroLead}>
                   {t(
@@ -99,12 +99,12 @@ export default function TeachWithLinkLearnPage() {
               <div className={styles.stepCard}>
                 <Wallet size={22} color="#06452F" aria-hidden="true" />
                 <h3 className={styles.stepTitle} style={{ marginTop: 12 }}>
-                  {t("Keep 92% of your service price", "احتفظ بنسبة 92% من سعر الدرس")}
+                  {t("Set your own lesson rates", "حدّد أسعار دروسك بنفسك")}
                 </h3>
                 <p className={styles.stepBody}>
                   {t(
-                    "Set your own prices for individual lessons and packages with 0% platform commission. Students and teachers arrange payment directly.",
-                    "حدّد أسعارك للدروس الفردية والباقات بعمولة منصة 0% وترتيب الدفع مباشرة بين الطالب والمعلم."
+                    "Set your own prices for individual lessons and packages, and arrange payment directly with your students with no platform commission.",
+                    "حدّد أسعارك للدروس الفردية والباقات، ورتّب الدفع مباشرة مع طلابك دون عمولة منصة."
                   )}
                 </p>
               </div>
@@ -125,12 +125,12 @@ export default function TeachWithLinkLearnPage() {
               <div className={styles.stepCard}>
                 <ShieldCheck size={22} color="#06452F" aria-hidden="true" />
                 <h3 className={styles.stepTitle} style={{ marginTop: 12 }}>
-                  {t("Manual verification & 2FA security", "توثيق يدوي وحماية ثنائية")}
+                  {t("Manual review & account security", "مراجعة يدوية وحماية للحساب")}
                 </h3>
                 <p className={styles.stepBody}>
                   {t(
-                    "Protected document uploads, mandatory two-factor authentication, and manual staff approval protect teachers and learners. Approval is not instant and student volume is not guaranteed.",
-                    "رفع مستندات محمي ومصادقة ثنائية إلزامية ومراجعة يدوية لحماية المعلمين والطلاب. الاعتماد ليس فورياً ولا نضمن عدداً محدداً من الطلاب."
+                    "Protected document uploads, enhanced sign-in protection, and manual review help protect teachers and learners. Approval is not instant and student volume is not guaranteed.",
+                    "رفع مستندات محمي وحماية معززة لتسجيل الدخول ومراجعة يدوية لحماية المعلمين والطلاب. الاعتماد ليس فورياً ولا نضمن عدداً محدداً من الطلاب."
                   )}
                 </p>
               </div>

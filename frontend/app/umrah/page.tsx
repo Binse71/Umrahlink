@@ -45,7 +45,7 @@ export default function UmrahLandingPage() {
       title: t("Umrah Assistant", "مساعد عمرة"),
       desc: t(
         "Dedicated on-ground personal assistance tailored to your needs, mobility, and preferred language",
-        "مساعدة شخصية ميدانية مخصصة وفق احتياجاتك والحركة واللغة المفضلة"
+        "مساعدة شخصية ميدانية مخصصة وفق احتياجاتك وقدرتك على الحركة ولغتك المفضلة"
       ),
       href: "/marketplace?service_type=UMRAH_ASSISTANT",
     },

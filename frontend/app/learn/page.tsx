@@ -165,8 +165,8 @@ export default function LinkLearnLandingPage() {
     {
       q: t("How are lesson prices set?", "كيف تُحدَّد أسعار الدروس؟"),
       a: t(
-        "Teachers set their own lesson and package prices in USD with 0% platform commission. Students and teachers arrange payment directly.",
-        "يحدّد المعلمون أسعار الدروس والباقات بالدولار الأمريكي بعمولة منصة 0%، ويتم ترتيب الدفع مباشرة بين الطالب والمعلم."
+        "Teachers set their own lesson and package prices in USD. Students and teachers arrange payment directly, with no platform commission.",
+        "يحدّد المعلمون أسعار الدروس والباقات بالدولار الأمريكي، ويرتب الطالب والمعلم الدفع مباشرة دون عمولة منصة."
       ),
     },
     {
@@ -615,7 +615,7 @@ export default function LinkLearnLandingPage() {
                   <li className={styles.bulletItem}>{t("Set your own lesson prices", "حدّد أسعار دروسك بنفسك")}</li>
                   <li className={styles.bulletItem}>{t("Choose your own schedule", "اختر جدولك وأوقاتك المناسبة")}</li>
                   <li className={styles.bulletItem}>{t("Connect with learners internationally, subject to supported countries", "تواصل مع طلاب حول العالم وفق الدول المدعومة")}</li>
-                  <li className={styles.bulletItem}>{t("Keep 100% of your service price with 0% platform commission", "احتفظ بنسبة 100% من سعر الدرس بعمولة منصة 0%")}</li>
+                  <li className={styles.bulletItem}>{t("Keep everything you earn with no platform commission", "احتفظ بكامل أرباحك دون عمولة منصة")}</li>
                 </ul>
                 <Link
                   href={isApprovedTeacher ? "/dashboard/learn/teacher" : isApplicant ? "/learn/apply?returnTo=/learn" : "/learn/teach"}
@@ -630,8 +630,8 @@ export default function LinkLearnLandingPage() {
                 {showTeacherNotice && (
                   <p className={styles.noticeBanner} style={{ marginTop: 14 }}>
                     {t(
-                      "Teacher applications are opening soon. Approved Umrah Services providers will also be able to apply separately for Link Learn.",
-                      "تُفتَح طلبات المعلمين قريباً، كما سيتمكن مزودو خدمات العمرة المعتمدون من التقديم بشكل مستقل لقسم لينك للتعلّم."
+                      "Teacher applications are open now. Approved Umrah Services providers can also apply separately for Link Learn.",
+                      "طلبات الانضمام للمعلمين مفتوحة الآن، كما يمكن لمزودي خدمات العمرة المعتمدين التقديم بشكل مستقل لقسم لينك للتعلّم."
                     )}
                   </p>
                 )}

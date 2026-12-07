@@ -82,6 +82,7 @@ USE_CLOUDINARY_MEDIA = (not USE_R2_STORAGE) and (
 
 SECRET_KEY = os.getenv("DJANGO_SECRET_KEY", "change-me-in-production")
 DEBUG = os.getenv("DJANGO_DEBUG", "1") == "1"
+DJANGO_ADMIN_ENABLED = os.getenv("DJANGO_ADMIN_ENABLED", "false").strip().lower() in ("1", "true", "yes")
 ALLOWED_HOSTS_ENV = [host.strip() for host in os.getenv("DJANGO_ALLOWED_HOSTS", "").split(",") if host.strip()]
 if ALLOWED_HOSTS_ENV:
     ALLOWED_HOSTS = ALLOWED_HOSTS_ENV

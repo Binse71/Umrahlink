@@ -54,7 +54,6 @@ def health_check(_request):
 
 urlpatterns = [
     path("", api_root),
-    path("admin/", admin.site.urls),
     re_path(r"^static/(?P<path>.*)$", staticfiles_serve, {"insecure": True}),
     path("api/health/", health_check),
     path("api/auth/", include("accounts.urls")),
@@ -66,6 +65,9 @@ urlpatterns = [
     path("api/payouts/", include("payouts.urls")),
     path("api/v2/", include("core.urls")),
 ]
+
+if settings.DEBUG or getattr(settings, "DJANGO_ADMIN_ENABLED", False):
+    urlpatterns.insert(1, path("admin/", admin.site.urls))
 
 # Media uploads (provider photos, dispute evidence). For larger production workloads,
 # replace this with dedicated object storage/CDN.

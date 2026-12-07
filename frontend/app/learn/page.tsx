@@ -177,17 +177,17 @@ export default function LinkLearnLandingPage() {
       ),
     },
     {
-      q: t("When will online lesson bookings open?", "متى تُفتَح حجوزات الدروس عبر الإنترنت؟"),
+      q: t("When can I book online lessons?", "متى يمكنني حجز الدروس عبر الإنترنت؟"),
       a: t(
-        "Teacher discovery is available now. Online lesson bookings, scheduling and live classroom sessions are coming soon.",
-        "استكشاف المعلمين متاح الآن، وستتوفر حجوزات الدروس وجدولة المواعيد والجلسات المباشرة قريباً."
+        "Teacher discovery, online lesson bookings, scheduling, and live classroom sessions are live now.",
+        "استكشاف المعلمين وحجوزات الدروس وجدولة المواعيد والجلسات المباشرة متاحة الآن."
       ),
     },
     {
       q: t("How can I become a teacher?", "كيف يمكنني الانضمام كمعلم؟"),
       a: t(
-        "Teacher applications are opening soon for both new educators and existing Umrah Link providers wishing to teach.",
-        "تُفتَح طلبات الانضمام للمعلمين قريباً للمعلمين الجدد ولمزودي خدمات العمرة الراغبين في التدريس."
+        "Teacher applications are open now for both new educators and existing Umrah Link providers wishing to teach.",
+        "طلبات الانضمام للمعلمين مفتوحة الآن للمعلمين الجدد ولمزودي خدمات العمرة الراغبين في التدريس."
       ),
     },
     {
@@ -503,7 +503,7 @@ export default function LinkLearnLandingPage() {
         <section className={styles.sectionSoft} aria-labelledby="how-learn-works-heading">
           <div className="ul-container">
             <div className={styles.sectionHeader}>
-              <span className={styles.eyebrow}>{t("Online lesson bookings coming soon", "حجز الدروس عبر الإنترنت قريباً")}</span>
+              <span className={styles.eyebrow}>{t("How it works", "آلية العمل")}</span>
               <h2 id="how-learn-works-heading" className={styles.sectionTitle}>
                 {t("How Link Learn works", "كيف يعمل لينك للتعلّم")}
               </h2>
@@ -606,7 +606,7 @@ export default function LinkLearnLandingPage() {
                 />
               </div>
               <div>
-                <span className={styles.eyebrow}>{t("Teacher applications opening soon", "تفتح طلبات المعلمين قريباً")}</span>
+                <span className={styles.eyebrow}>{t("Now open for educators", "مفتوح الآن للمعلمين")}</span>
                 <h2 id="become-teacher-heading" className={styles.sectionTitle}>
                   {t("Share your knowledge with students worldwide", "شارك علمك مع الطلاب حول العالم")}
                 </h2>
@@ -615,7 +615,7 @@ export default function LinkLearnLandingPage() {
                   <li className={styles.bulletItem}>{t("Set your own lesson prices", "حدّد أسعار دروسك بنفسك")}</li>
                   <li className={styles.bulletItem}>{t("Choose your own schedule", "اختر جدولك وأوقاتك المناسبة")}</li>
                   <li className={styles.bulletItem}>{t("Connect with learners internationally, subject to supported countries", "تواصل مع طلاب حول العالم وفق الدول المدعومة")}</li>
-                  <li className={styles.bulletItem}>{t("Keep 92% of your service price before other applicable deductions", "احتفظ بنسبة 92% من سعر الدرس قبل أي استقطاعات أخرى مطبّقة")}</li>
+                  <li className={styles.bulletItem}>{t("Keep 100% of your service price with 0% platform commission", "احتفظ بنسبة 100% من سعر الدرس بعمولة منصة 0%")}</li>
                 </ul>
                 <Link
                   href={isApprovedTeacher ? "/dashboard/learn/teacher" : isApplicant ? "/learn/apply?returnTo=/learn" : "/learn/teach"}

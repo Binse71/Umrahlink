@@ -218,8 +218,8 @@ export default function LearnTeacherProfilePage() {
                     {slots.length === 0 ? (
                       <p className={styles.faqA}>
                         {t(
-                          "No upcoming slots published yet. Online lesson bookings are coming soon.",
-                          "لا توجد أوقات منشورة حالياً. ستتوفر حجوزات الدروس قريباً."
+                          "No upcoming slots published yet.",
+                          "لا توجد أوقات منشورة حالياً."
                         )}
                       </p>
                     ) : (

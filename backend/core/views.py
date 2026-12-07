@@ -326,6 +326,9 @@ class TwoFactorSetupView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request):
+        existing_cfg = getattr(request.user, "two_factor_config", None)
+        if existing_cfg and existing_cfg.is_enabled:
+            raise ValidationError({"detail": "2FA is already enabled for this account."})
         secret = generate_totp_secret()
         mandatory = bool(request.user.is_staff or request.user.role == User.Role.ADMIN)
         cfg, _ = UserTwoFactorConfig.objects.update_or_create(

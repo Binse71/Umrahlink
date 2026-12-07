@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import { clearAuth, getAuthToken, saveAuth } from "@/lib/auth-client";
 import { CountrySelector } from "@/components/intl/CountrySelector";
+import { TwoFactorSetupCard } from "@/components/TwoFactorSetupCard";
 
 const API_BASE = (process.env.NEXT_PUBLIC_API_BASE_URL || "http://127.0.0.1:8000/api").replace(/\/$/, "");
 
@@ -32,6 +33,7 @@ export default function PrivateStaffPortalPage() {
   const [tab, setTab] = useState<StaffTab>("overview");
   const [errorMsg, setErrorMsg] = useState("");
   const [needs2FA, setNeeds2FA] = useState(false);
+  const [needs2FASetup, setNeeds2FASetup] = useState(false);
   const [mainMarketplaceHref, setMainMarketplaceHref] = useState("/");
 
   useEffect(() => {
@@ -81,6 +83,7 @@ export default function PrivateStaffPortalPage() {
   const loadPortal = useCallback(async (tk: string) => {
     setErrorMsg("");
     setNeeds2FA(false);
+    setNeeds2FASetup(false);
     const headers = { Authorization: `Token ${tk}` };
     try {
       const ovRes = await fetch(`${API_BASE}/v2/staff/overview/`, { headers, cache: "no-store" });
@@ -89,6 +92,11 @@ export default function PrivateStaffPortalPage() {
         const detail = String(d?.detail || `Staff 2FA access denied (${ovRes.status})`);
         if (ovRes.status === 403 && /2fa|two-factor/i.test(detail)) {
           setNeeds2FA(true);
+          const statusRes = await fetch(`${API_BASE}/v2/auth/2fa/status/`, { headers, cache: "no-store" }).catch(() => null);
+          if (statusRes && statusRes.ok) {
+            const st = await statusRes.json().catch(() => ({}));
+            setNeeds2FASetup(!Boolean(st?.is_enabled));
+          }
         }
         throw new Error(detail);
       }
@@ -287,6 +295,23 @@ export default function PrivateStaffPortalPage() {
             </form>
           </div>
         ) : needs2FA ? (
+          needs2FASetup ? (
+            <div style={{ maxWidth: 520, margin: "40px auto", display: "grid", gap: 16 }}>
+              <div style={{ background: "#FFFFFF", padding: "20px 24px", borderRadius: 16, border: "1px solid #E5E7EB" }}>
+                <h2 style={{ margin: "0 0 8px", fontSize: 20 }}>Administrator 2FA Setup Required</h2>
+                <p style={{ margin: 0, fontSize: 14, color: "#52525B", lineHeight: 1.5 }}>
+                  Scan the QR code below with Google Authenticator or another authenticator app and enter the 6-digit code to complete your enrollment.
+                </p>
+              </div>
+              <TwoFactorSetupCard
+                locale="en"
+                autoStartSetup
+                onVerified={() => {
+                  if (token) void loadPortal(token);
+                }}
+              />
+            </div>
+          ) : (
           <div style={{ background: "#FFFFFF", padding: 28, borderRadius: 16, border: "1px solid #E5E7EB", maxWidth: 440, margin: "40px auto" }}>
             <h2 style={{ margin: "0 0 8px", fontSize: 20 }}>Two-Factor Verification Required</h2>
             <p style={{ margin: "0 0 18px", fontSize: 14, color: "#52525B", lineHeight: 1.5 }}>
@@ -320,6 +345,7 @@ export default function PrivateStaffPortalPage() {
               </button>
             </form>
           </div>
+          )
         ) : errorMsg ? (
           <div style={{ background: "#FFFFFF", padding: 24, borderRadius: 14, border: "1px solid #FCA5A5", color: "#991B1B" }}>
             {errorMsg}

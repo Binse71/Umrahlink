@@ -3,6 +3,16 @@ const nextConfig = {
   images: {
     unoptimized: true
   },
+  async redirects() {
+    return [
+      {
+        source: "/",
+        has: [{ type: "host", value: "admin.linkumrah.com" }],
+        destination: "/staff-portal",
+        permanent: false
+      }
+    ];
+  },
   async rewrites() {
     return [
       {

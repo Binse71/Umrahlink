@@ -36,7 +36,7 @@ class ContributionConfigView(APIView):
                 "is_charity": False,
                 "disclosure": (
                     "Voluntary contributions support the operation and development of Umrah Link. "
-                    "Umrah Link is a commercial platform, not a registered charity; contributions are not tax-deductible."
+                    "Umrah Link is a personally operated initiative, not a registered company or registered charity; contributions are not tax-deductible."
                 ),
             }
         )

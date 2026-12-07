@@ -77,7 +77,7 @@ export default function TermsOfServicePage() {
           <section id="role" style={{ display: "grid", gap: 10 }}>
             <h2 style={{ margin: 0, fontSize: 20, fontWeight: 700, color: "#111827" }}>{sections[0].title}</h2>
             <p style={{ margin: 0, fontSize: 15, color: "#374151", lineHeight: 1.7 }}>
-              Umrah Link is a commercial online marketplace intermediary operated from the United Kingdom. Umrah Link connects customers with independent third-party service providers. <strong>Umrah Link is not a charity, escrow service, payment processor, bank, travel agency, or guarantor of independent provider payments or service performance.</strong>
+              Umrah Link (<strong>https://linkumrah.com</strong>) is a personally operated online initiative intended to help people connect with independent third-party service providers. Umrah Link is not currently operated through a registered company. <strong>Umrah Link is not a charity, escrow service, payment processor, bank, travel agency, or guarantor of independent provider payments or service performance.</strong>
             </p>
             <p style={{ margin: 0, fontSize: 15, color: "#374151", lineHeight: 1.7 }}>
               Providers operate as independent contractors or independent businesses, not employees, agents, or representatives of Umrah Link.
@@ -138,7 +138,7 @@ export default function TermsOfServicePage() {
           <section id="contributions" style={{ display: "grid", gap: 10 }}>
             <h2 style={{ margin: 0, fontSize: 20, fontWeight: 700, color: "#111827" }}>{sections[7].title}</h2>
             <p style={{ margin: 0, fontSize: 15, color: "#374151", lineHeight: 1.7 }}>
-              Users and visitors may choose to make an entirely optional, voluntary one-time financial contribution via Stripe on <Link href="/support-us" style={{ color: "#06452f", fontWeight: 600 }}>/support-us</Link> to help sustain platform infrastructure and keep marketplace access free. Voluntary contributions are commercial platform support payments—not charitable donations, Zakat, or tax-deductible gifts—and confer no preferential ranking, verification bypass, or service advantages.
+              Users and visitors may choose to make an entirely optional, voluntary one-time financial contribution via Stripe on <Link href="/support-us" style={{ color: "#06452f", fontWeight: 600 }}>/support-us</Link> to help sustain platform infrastructure and keep marketplace access free. Voluntary contributions are optional support payments to the platform operator—not charitable donations, Zakat, or tax-deductible gifts—and confer no preferential ranking, verification bypass, or service advantages.
             </p>
           </section>
 

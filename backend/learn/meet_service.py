@@ -109,6 +109,18 @@ def is_google_oauth_configured() -> bool:
     )
 
 
+def is_google_oauth_available_for_teacher(teacher: TeacherProfile | None = None) -> bool:
+    if not is_google_oauth_configured():
+        return False
+    if bool(getattr(settings, "GOOGLE_OAUTH_PUBLIC_ENABLED", False)):
+        return True
+    allowed = getattr(settings, "GOOGLE_OAUTH_ALLOWED_EMAILS", set()) or set()
+    if teacher is None:
+        return False
+    email = (getattr(teacher.membership.user, "email", "") or "").strip().lower()
+    return bool(email and email in allowed)
+
+
 def build_google_oauth_state(teacher: TeacherProfile) -> str:
     payload = f"teacher:{teacher.id}"
     sig = hmac.new(_get_encryption_key_bytes(), payload.encode("utf-8"), hashlib.sha256).hexdigest()[:24]
@@ -126,6 +138,10 @@ def build_google_oauth_url(teacher: TeacherProfile) -> str:
         raise BookingValidationError(
             "Google Calendar OAuth is not configured on this server; you can still attach a verified Google Meet link manually."
         )
+    if not is_google_oauth_available_for_teacher(teacher):
+        raise BookingValidationError(
+            "Automatic Google Calendar connection is restricted to authorized test users pending Google verification; you can still attach a verified Google Meet link manually."
+        )
     params = {
         "client_id": settings.GOOGLE_OAUTH_CLIENT_ID,
         "redirect_uri": settings.GOOGLE_OAUTH_REDIRECT_URI,
@@ -141,6 +157,10 @@ def build_google_oauth_url(teacher: TeacherProfile) -> str:
 def connect_google_oauth_code(*, teacher: TeacherProfile, code: str, state: str = "") -> TeacherGoogleAuth:
     if not is_google_oauth_configured():
         raise BookingValidationError("Google Calendar OAuth is not configured on this server.")
+    if not is_google_oauth_available_for_teacher(teacher):
+        raise BookingValidationError(
+            "Automatic Google Calendar connection is restricted to authorized test users pending Google verification."
+        )
     if state:
         validate_google_oauth_state(teacher, state)
 

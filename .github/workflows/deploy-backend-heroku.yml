@@ -1,11 +1,11 @@
-name: Deploy Backend to Heroku (Inactive)
+name: Deploy Backend to Heroku
 
-# Inactive by design for Phase 13.2:
-# Only manual workflow_dispatch is configured so pushes to development/release
-# branches never trigger unintended production deployments.
-# Once authorized for production launch, an `on.push.branches: [main]` trigger
-# (with `paths: ['backend/**']`) can be enabled by the owner.
 on:
+  push:
+    branches:
+      - main
+    paths:
+      - "backend/**"
   workflow_dispatch:
     inputs:
       confirm_deploy:
@@ -19,7 +19,9 @@ concurrency:
 
 jobs:
   deploy-backend:
-    if: github.event_name == 'workflow_dispatch' && github.event.inputs.confirm_deploy == 'DEPLOY' && github.ref == 'refs/heads/main'
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.event.inputs.confirm_deploy == 'DEPLOY'))
     runs-on: ubuntu-latest
     steps:
       - name: Checkout full history for subtree split

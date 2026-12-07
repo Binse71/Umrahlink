@@ -78,7 +78,7 @@ export default function PrivacyPolicyPage() {
           <section id="identity" style={{ display: "grid", gap: 10 }}>
             <h2 style={{ margin: 0, fontSize: 20, fontWeight: 700, color: "#111827" }}>{sections[0].title}</h2>
             <p style={{ margin: 0, fontSize: 15, color: "#374151", lineHeight: 1.7 }}>
-              Umrah Link is a commercial online marketplace platform operating at <strong>https://linkumrah.com</strong>, registered and operated from the United Kingdom. Umrah Link connects customers with independent service providers across three divisions: Umrah Services, Link Learn, and Link Requests.
+              Umrah Link (<strong>https://linkumrah.com</strong>) is a personally operated online initiative intended to help people connect with independent service providers across three divisions: Umrah Services, Link Learn, and Link Requests. Umrah Link is not currently operated through a registered company or registered charity.
             </p>
             <p style={{ margin: 0, fontSize: 15, color: "#374151", lineHeight: 1.7 }}>
               For privacy enquiries, data access requests, or complaints, please contact us via{" "}
@@ -142,7 +142,7 @@ export default function PrivacyPolicyPage() {
             <h2 style={{ margin: 0, fontSize: 20, fontWeight: 700, color: "#111827" }}>{sections[5].title}</h2>
             <ul style={{ margin: 0, paddingInlineStart: 20, display: "grid", gap: 6, fontSize: 15, color: "#374151", lineHeight: 1.65 }}>
               <li><strong>Brevo Transactional Emails:</strong> Account verification, password resets, booking/lesson/order notifications, provider approval updates, and contribution confirmations are delivered via Brevo SMTP from <code>noreply@linkumrah.com</code> over TLS.</li>
-              <li><strong>Stripe Voluntary Contributions:</strong> Registered users and guests may optionally support Umrah Link on <Link href="/support-us" style={{ color: "#06452f", fontWeight: 600 }}>/support-us</Link> via Stripe-hosted Checkout. Umrah Link does not store full card numbers; Stripe processes payment card data under PCI-DSS standards. Voluntary contributions go directly to Umrah Link&apos;s UK Stripe account, are non-charitable and not tax-deductible, and provide no preferential marketplace access.</li>
+              <li><strong>Stripe Voluntary Contributions:</strong> Registered users and guests may optionally support Umrah Link on <Link href="/support-us" style={{ color: "#06452f", fontWeight: 600 }}>/support-us</Link> via Stripe-hosted Checkout. Umrah Link does not store full card numbers; Stripe processes payment card data under PCI-DSS standards. Voluntary contributions go directly to the operator&apos;s Stripe account to help cover platform infrastructure and operating costs, are not charitable or tax-deductible donations, and provide no preferential marketplace access.</li>
               <li><strong>Historical Records:</strong> Any historical platform payment or payout records created under earlier platform versions remain preserved for accounting and legal compliance.</li>
             </ul>
           </section>

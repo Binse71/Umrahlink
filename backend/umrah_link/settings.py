@@ -366,4 +366,13 @@ GOOGLE_OAUTH_REDIRECT_URI = os.getenv(
     "GOOGLE_OAUTH_REDIRECT_URI",
     f"{FRONTEND_BASE_URL}/dashboard/learn/teacher?google_oauth=callback",
 ).strip()
+GOOGLE_OAUTH_PUBLIC_ENABLED = os.getenv(
+    "GOOGLE_OAUTH_PUBLIC_ENABLED",
+    "true" if DEBUG else "false",
+).strip().lower() in ("1", "true", "yes")
+GOOGLE_OAUTH_ALLOWED_EMAILS = {
+    email.strip().lower()
+    for email in os.getenv("GOOGLE_OAUTH_ALLOWED_EMAILS", "").split(",")
+    if email.strip()
+}
 LINK_LEARN_CRON_SECRET = os.getenv("LINK_LEARN_CRON_SECRET", "").strip()

@@ -272,8 +272,8 @@ function SupportUsInner() {
             </p>
             <p style={{ margin: "0 0 8px" }}>
               {t(
-                "Umrah Link is a commercial marketplace, not a registered charity. Contributions are voluntary, not tax-deductible, and do not grant verification, search ranking, or account privileges.",
-                "عمرة لينك منصة تجارية وليست جمعية خيرية مسجلة. المساهمات اختيارية بالكامل وغير معفاة ضريبياً ولا تمنح أي أولوية في التوثيق أو الترتيب أو صلاحيات الحساب."
+                "Umrah Link is a personally operated initiative, not a registered company or registered charity. Contributions are voluntary, not tax-deductible, and do not grant verification, search ranking, or account privileges.",
+                "عمرة لينك مبادرة شخصية تهدف لمساعدة الناس، وليست شركة مسجلة أو جمعية خيرية مسجلة. المساهمات اختيارية بالكامل وغير معفاة ضريبياً ولا تمنح أي أولوية في التوثيق أو الترتيب أو صلاحيات الحساب."
               )}
             </p>
             <p style={{ margin: 0 }}>

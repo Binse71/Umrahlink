@@ -14,7 +14,7 @@ from .meet_service import (
     connect_google_oauth_code,
     disconnect_google_auth,
     get_classroom_payload,
-    is_google_oauth_configured,
+    is_google_oauth_available_for_teacher,
     provision_google_calendar_meet,
     set_manual_meet_link,
 )
@@ -39,7 +39,7 @@ class TeacherGoogleStatusView(APIView):
         auth = TeacherGoogleAuth.objects.filter(teacher=teacher).first()
         return Response(
             {
-                "oauth_configured": is_google_oauth_configured(),
+                "oauth_configured": is_google_oauth_available_for_teacher(teacher),
                 "is_connected": bool(auth and auth.is_connected),
                 "google_email": auth.google_email if auth else "",
                 "connected_at": auth.connected_at if (auth and auth.is_connected) else None,

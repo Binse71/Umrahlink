@@ -257,7 +257,7 @@ function LinkRequestsMarketplaceInner() {
             <div>
               <span className={styles.eyebrow}>
                 <span className={styles.goldDot} aria-hidden="true" />
-                {t("Link Requests, by Umrah Link", "لينك ريكويستس، من عمرة لينك")}
+                {t("Link Requests, by Umrah Link", "لينك للطلبات، من عمرة لينك")}
               </span>
               <h1 className={styles.heroTitle}>
                 {t("One request.", "طلب واحد.")}{" "}
@@ -307,7 +307,7 @@ function LinkRequestsMarketplaceInner() {
                 </span>
                 <span className={styles.heroTrustItem}>
                   <Lock size={15} aria-hidden="true" className={styles.heroTrustIcon} />
-                  {t("Protected deliverables", "تسليمات محمية")}
+                  {t("Structured deliverables", "تسليمات منظّمة")}
                 </span>
               </div>
 
@@ -772,7 +772,7 @@ function LinkRequestsMarketplaceInner() {
       </main>
 
       {/* Customer-Facing Trust Feature Section + Clean Footer Transition */}
-      <section className={styles.trustSection} aria-label={t("Why choose Link Requests", "لماذا لينك ريكويستس")}>
+      <section className={styles.trustSection} aria-label={t("Why choose Link Requests", "لماذا لينك للطلبات")}>
         <div className={styles.container}>
           <div className={styles.trustFeatureGrid}>
             <div className={styles.trustFeatureItem}>

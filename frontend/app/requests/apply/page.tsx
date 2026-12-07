@@ -438,8 +438,8 @@ function RequestsApplyInner() {
                         <input type="checkbox" checked={acceptTerms} onChange={(e) => setAcceptTerms(e.target.checked)} style={{ marginTop: 3 }} />
                         <span>
                           {t(
-                            "I confirm my details are accurate and agree to the free-marketplace Link Requests terms (0% platform commission, direct customer-to-provider payment arrangements).",
-                            "أقر بصحة بياناتي وأوافق على شروط مقدمي الخدمة في لينك للطلبات (عمولة منصة 0% وترتيب الدفع مباشرة مع العميل)."
+                            "I confirm my details are accurate and agree to the Link Requests Provider Terms (direct customer-to-provider payment arrangements, no platform commission).",
+                            "أقر بصحة بياناتي وأوافق على شروط مقدمي الخدمة في لينك للطلبات (ترتيب الدفع مباشرة مع العميل دون عمولة منصة)."
                           )}{" "}
                           <Link href="/terms" style={{ color: "#06452f", fontWeight: 600 }}>
                             {t("Terms of Service", "شروط الخدمة")}

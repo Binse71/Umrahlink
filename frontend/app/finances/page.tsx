@@ -30,7 +30,7 @@ export default function UnifiedFinancesPage() {
           backHref="/dashboard/provider"
           backLabel={t("Provider workspace", "مساحة عمل المزود")}
           title={t("Financial overview", "الملخص المالي")}
-          subtitle={t("Track earnings, settlement holds and withdrawals across all three divisions", "تتبع الأرباح والمبالغ قيد التسوية وطلبات السحب عبر الأقسام الثلاثة")}
+          subtitle={t("View historical platform-paid earnings and legacy withdrawal records", "عرض الأرباح السابقة عبر المنصة وسجلات السحب التاريخية")}
         />
         <FinancesPanel locale={locale} />
       </main>

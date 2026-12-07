@@ -384,7 +384,7 @@ export default function AppTopNav({
               href={withReturnTo("/support-us", pathname)}
               className="ul-mobile-link"
               onClick={() => setMobileOpen(false)}
-              style={{ display: "inline-flex", alignItems: "center", gap: 8 }}
+              style={{ display: "flex", alignItems: "center", justifyContent: "flex-start", gap: 8 }}
             >
               <Image
                 src="/umrah-link-logo-transparent.png"

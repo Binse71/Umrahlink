@@ -116,7 +116,7 @@ export default function SiteFooter() {
 
         <div className="ul-footer-bottom">
           <p>
-            © {new Date().getFullYear()} Umrah Link. {t("All rights reserved", "جميع الحقوق محفوظة")}
+            © {new Date().getFullYear()} {t("Umrah Link. All rights reserved", "عمرة لينك. جميع الحقوق محفوظة")}
           </p>
           <p className="ul-footer-legal-note">
             {t(

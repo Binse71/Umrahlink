@@ -236,13 +236,13 @@ function NewBookingPageContent() {
           <h2 className="section-title">{t("Booking Tips", "إرشادات الحجز")}</h2>
           <ul className="checklist">
             <li>{t("Choose an availability slot when possible for faster provider response.", "اختر موعد توفر إن أمكن للحصول على استجابة أسرع من المزود.")}</li>
-            <li>{t("Review subtotal, platform fee, and total before confirming.", "راجع المبلغ الأساسي ورسوم المنصة والإجمالي قبل التأكيد.")}</li>
-            <li>{t("After payment confirmation, use Messages for secure communication.", "بعد تأكيد الدفع استخدم الرسائل للتواصل الآمن.")}</li>
+            <li>{t("Review the service details and provider-set price before submitting.", "راجع تفاصيل الخدمة والسعر المحدد من المزود قبل الإرسال.")}</li>
+            <li>{t("Once the provider accepts your request, use Messages to coordinate and arrange payment directly.", "بمجرد قبول المزود لطلبك، استخدم الرسائل للتنسيق وترتيب الدفع مباشرة.")}</li>
           </ul>
           <p className="notice warn">
             {t(
-              "Warning: Never pay outside Umrah Link. Off-platform payments are not protected.",
-              "تحذير: لا تدفع خارج عمرة لينك. المدفوعات خارج المنصة غير محمية."
+              "Keep all service agreements inside Umrah Link Messages and never share passwords or sensitive banking credentials.",
+              "وثّق جميع الاتفاقات داخل رسائل عمرة لينك ولا تشارك كلمات المرور أو البيانات البنكية الحساسة."
             )}
           </p>
         </section>
@@ -286,10 +286,7 @@ function NewBookingPageContent() {
                   {t("Service Price", "سعر الخدمة")}: {pricingPreview?.subtotal || service.price_amount} {service.currency}
                 </p>
                 <p className="page-sub mini">
-                  {t("Processing Fee", "رسوم المعالجة")}: {pricingPreview?.processingFee || "0.00"} {service.currency}
-                </p>
-                <p className="page-sub mini">
-                  {t("Total Payable", "المبلغ الإجمالي")}: {pricingPreview?.total || service.price_amount} {service.currency}
+                  {t("Direct Payment Arrangement", "ترتيب الدفع")}: {t("Arranged directly with provider", "مباشرة مع مقدم الخدمة")}
                 </p>
               </div>
             </div>

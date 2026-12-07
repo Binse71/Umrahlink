@@ -379,7 +379,7 @@ export default function TeacherDashboardPage() {
             <div>
               <div style={{ marginBottom: 8 }}>
                 <Link href="/dashboard/provider" style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 13, color: "#6b7280", textDecoration: "none" }}>
-                  <span aria-hidden="true">‹</span>
+                  <span aria-hidden="true">{t("‹", "›")}</span>
                   <span>{t("Provider workspace", "مساحة عمل المزود")}</span>
                 </Link>
               </div>
@@ -1141,7 +1141,7 @@ export default function TeacherDashboardPage() {
 
                     <div className={styles.horizontalCard} style={{ gridTemplateColumns: "1fr", gap: 8 }}>
                       <h3 className={styles.categoryTitle} style={{ margin: 0 }}>
-                        {t("Direct student payments (0% commission)", "الدفع المباشر مع الطلاب (عمولة 0%)")}
+                        {t("Direct student payments", "الدفع المباشر مع الطلاب")}
                       </h3>
                       <p className={styles.metaText} style={{ margin: 0 }}>
                         {t(
@@ -1177,8 +1177,8 @@ export default function TeacherDashboardPage() {
                     </div>
                     <p className={styles.metaText}>
                       {t(
-                        "New Link Learn bookings use direct student-to-teacher payments with 0% platform commission. Legacy platform balances (if any) remain accessible below.",
-                        "تستخدم الحجوزات الجديدة الدفع المباشر بين الطالب والمعلم بعمولة منصة 0%. تظل أي أرصدة تاريخية سابقة متاحة أدناه."
+                        "New Link Learn bookings use direct student-to-teacher payments with no platform commission. Historical platform balances (if any) remain accessible below.",
+                        "تستخدم الحجوزات الجديدة الدفع المباشر بين الطالب والمعلم دون عمولة منصة. تظل أي أرصدة تاريخية سابقة متاحة أدناه."
                       )}
                     </p>
 

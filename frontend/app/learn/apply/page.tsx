@@ -711,8 +711,8 @@ function TeacherOnboardingWizardInner() {
                     <input type="checkbox" checked={acceptTerms} onChange={(e) => setAcceptTerms(e.target.checked)} />
                     <span>
                       {t(
-                        "I confirm that my information is accurate, agree to the free-marketplace Link Learn provider terms (0% platform commission, direct student-teacher payments), and understand that general teacher approval does not authorize teaching children.",
-                        "أقر بصحة بياناتي وأوافق على شروط مزودي لينك للتعلّم في السوق المجاني (عمولة 0% ومدفوعات مباشرة بين الطالب والمعلم)، وأتفهم أن الاعتماد العام لا يتيح تدريس الأطفال دون موافقة إضافية."
+                        "I confirm that my information is accurate, agree to the Link Learn Provider Terms (direct student-teacher payments, no platform commission), and understand that general teacher approval does not authorize teaching children.",
+                        "أقر بصحة بياناتي وأوافق على شروط مزودي لينك للتعلّم (مدفوعات مباشرة بين الطالب والمعلم دون عمولة منصة)، وأتفهم أن الاعتماد العام لا يتيح تدريس الأطفال دون موافقة إضافية."
                       )}{" "}
                       <Link href="/terms" style={{ color: "#06452f", fontWeight: 600 }}>
                         {t("Terms of Service", "شروط الخدمة")}

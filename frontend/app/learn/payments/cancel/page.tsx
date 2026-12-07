@@ -27,7 +27,7 @@ export default function LearnPaymentCancelPage() {
             <p style={{ color: "#52525B", lineHeight: 1.6 }}>
               {t(
                 "No charge was made. If your booking is still within its payment deadline, you can complete payment from your Link Learn bookings page.",
-                "لم يتم خصم أي مبلغ. إذا كان حجزك لا يزال ضمن مهلة الدفع، يمكنك إتمام الدفع من صفحة حجوزات لينك ليرن."
+                "لم يتم خصم أي مبلغ. إذا كان حجزك لا يزال ضمن مهلة الدفع، يمكنك إتمام الدفع من صفحة حجوزات لينك للتعلّم."
               )}
             </p>
             <div style={{ marginTop: 20, display: "flex", gap: 12, flexWrap: "wrap" }}>

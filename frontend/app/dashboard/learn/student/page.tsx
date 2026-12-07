@@ -133,7 +133,7 @@ export default function StudentLearningWorkspacePage() {
                   <span>{t("Customer dashboard", "لوحة العميل")}</span>
                 </Link>
               </div>
-              <span className={styles.eyebrow}>{t("LINK LEARN STUDENT WORKSPACE", "مساحة الطالب في لينك ليرن")}</span>
+              <span className={styles.eyebrow}>{t("LINK LEARN STUDENT WORKSPACE", "مساحة الطالب في لينك للتعلّم")}</span>
               <h1 className={styles.marketplaceTitle}>{t("My Learning", "مساحة تعلمي")}</h1>
             </div>
             <div className={styles.heroActions}>

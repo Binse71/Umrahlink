@@ -162,7 +162,7 @@ function LearnClassroomInner() {
     setErrorMsg("");
     try {
       await openLearnBookingDispute(token, classroom.booking_id, disputeReason.trim());
-      setStatusMsg(t("Dispute opened and settlement paused for review.", "تم فتح نزاع وإيقاف التسوية مؤقتاً للمراجعة."));
+      setStatusMsg(t("Dispute opened and submitted for staff review.", "تم فتح النزاع وإحالته لمراجعة الفريق."));
       await loadClassroom();
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Unable to open dispute.");
@@ -178,7 +178,7 @@ function LearnClassroomInner() {
         <div style={{ padding: "36px 0 64px", maxWidth: 880, margin: "0 auto" }}>
           <div style={{ marginBottom: 20 }}>
             <Link href={backHref} style={{ color: "#06452F", fontWeight: 600, fontSize: 14 }}>
-              ← {t("Back to Link Learn Bookings", "العودة إلى حجوزات لينك ليرن")}
+              {isArabic ? "→" : "←"} {t("Back to Link Learn Bookings", "العودة إلى حجوزات لينك للتعلّم")}
             </Link>
           </div>
 
@@ -194,7 +194,7 @@ function LearnClassroomInner() {
                 <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: 12 }}>
                   <div>
                     <p style={{ margin: 0, fontSize: 12, fontWeight: 700, color: "#06452F", textTransform: "uppercase" }}>
-                      {t("Link Learn Classroom", "فصل لينك ليرن الدراسي")}
+                      {t("Link Learn Classroom", "فصل لينك للتعلّم الدراسي")}
                     </p>
                     <h1 style={{ margin: "6px 0 4px", fontSize: 28, color: "#1D1D1F" }}>{classroom.offer_title}</h1>
                     <p style={{ margin: 0, color: "#52525B", fontSize: 14 }}>
@@ -214,7 +214,17 @@ function LearnClassroomInner() {
                         fontWeight: 700,
                       }}
                     >
-                      {classroom.booking_status} · {classroom.delivery_status}
+                      {classroom.booking_status === "CONFIRMED"
+                        ? t("Confirmed", "مؤكد")
+                        : classroom.booking_status === "COMPLETED"
+                          ? t("Completed", "مكتمل")
+                          : classroom.booking_status}{" "}
+                      ·{" "}
+                      {classroom.delivery_status === "SCHEDULED"
+                        ? t("Scheduled", "مجدول")
+                        : classroom.delivery_status === "COMPLETED"
+                          ? t("Completed", "مكتمل")
+                          : classroom.delivery_status}
                     </span>
                   </div>
                 </div>
@@ -233,11 +243,11 @@ function LearnClassroomInner() {
                   <div>
                     <div style={{ fontSize: 12, color: "#6B7280" }}>{t("Your Local Time", "توقيتك المحلي")}</div>
                     <div style={{ fontWeight: 600, color: "#1D1D1F", marginTop: 4 }}>
-                      {new Date(classroom.start_utc).toLocaleString()} ({classroom.duration_minutes} min)
+                      {new Date(classroom.start_utc).toLocaleString()} ({classroom.duration_minutes} {t("min", "دقيقة")})
                     </div>
                   </div>
                   <div>
-                    <div style={{ fontSize: 12, color: "#6B7280" }}>{t("Scheduled UTC", "التوقيت العالمي UTC")}</div>
+                    <div style={{ fontSize: 12, color: "#6B7280" }}>{t("Scheduled UTC", "التوقيت العالمي الموحد")}</div>
                     <div style={{ fontWeight: 600, color: "#1D1D1F", marginTop: 4 }}>
                       {new Date(classroom.start_utc).toISOString().replace("T", " ").slice(0, 16)} UTC
                     </div>

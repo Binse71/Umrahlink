@@ -494,20 +494,6 @@ function AccountSettingsInner() {
               ) : null}
             </div>
 
-            {/* 4. Payment methods */}
-            <Link href="/bookings" className={ws.wsChecklistRow}>
-              <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-                <CreditCard size={18} style={{ color: "#4b5563" }} />
-                <div>
-                  <div style={{ fontWeight: 600, fontSize: 15 }}>{t("Payment methods", "وسائل الدفع")}</div>
-                  <div style={{ fontSize: 13, color: "#6b7280" }}>
-                    {t("Manage your customer payment preferences", "إدارة تفضيلات الدفع للعميل")}
-                  </div>
-                </div>
-              </div>
-              <ChevronRight size={18} style={{ color: "#9ca3af" }} />
-            </Link>
-
             {/* 5. Historical payout methods (shown only if historical finances exist) */}
             {(settings as any)?.has_historical_finances || settings?.payout_configured ? (
               <div id="payout-methods" className={ws.wsCardCompact}>
@@ -551,19 +537,18 @@ function AccountSettingsInner() {
               </div>
             ) : null}
 
-            {/* 6. Family profiles */}
-            <Link href="/dashboard/learn/student" className={ws.wsChecklistRow}>
+            {/* 6. Family profiles (unavailable pending safeguarding activation) */}
+            <div className={ws.wsChecklistRow} style={{ opacity: 0.65, cursor: "not-allowed" }}>
               <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
                 <Users size={18} style={{ color: "#4b5563" }} />
                 <div>
                   <div style={{ fontWeight: 600, fontSize: 15 }}>{t("Family profiles", "ملفات العائلة")}</div>
                   <div style={{ fontSize: 13, color: "#6b7280" }}>
-                    {t("Manage your children's learning profiles", "إدارة ملفات التعلّم الخاصة بأطفالك")}
+                    {t("Bookings for minors are currently unavailable pending safeguarding activation", "حجوزات القاصرين غير متاحة حالياً لحين تفعيل ضوابط الحماية")}
                   </div>
                 </div>
               </div>
-              <ChevronRight size={18} style={{ color: "#9ca3af" }} />
-            </Link>
+            </div>
 
             {/* 7. Notifications */}
             <Link href="/notifications" className={ws.wsChecklistRow}>

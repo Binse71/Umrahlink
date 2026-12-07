@@ -234,13 +234,13 @@ function TeacherMarketplaceContent() {
         <header className={styles.marketplaceHeader}>
           <div>
             <span className={styles.eyebrow}>{t("LINK LEARN MARKETPLACE", "سوق لينك للتعلّم")}</span>
-            <h1 className={styles.marketplaceTitle}>{t("Find the right teacher for you.", "ابحث عن المعلم المناسب لك.")}</h1>
+            <h1 className={styles.marketplaceTitle}>{t("Find the right teacher for you", "ابحث عن المعلم المناسب لك")}</h1>
             <p className={styles.marketplaceSub}>
-              {t("Personalised learning. Real teachers. Your pace.", "تعلّم مخصص. معلمون حقيقيون. بالوتيرة التي تناسبك.")}
+              {t("Personalised learning, real teachers, at your pace", "تعلّم مخصص مع معلمين مؤهلين بالوتيرة التي تناسبك")}
             </p>
           </div>
           <span className={styles.inlineNotice}>
-            {t("Verified 1-on-1 & package bookings open", "حجز الدروس الفردية والباقات متاح الآن")}
+            {t("1-on-1 & package bookings now open", "حجز الدروس الفردية والباقات متاح الآن")}
           </span>
         </header>
 
@@ -402,7 +402,7 @@ function TeacherMarketplaceContent() {
                       className={styles.input}
                       value={language}
                       onChange={(e) => updateFilter({ language: e.target.value })}
-                      placeholder={t("Search 70+ languages...", "ابحث في أكثر من 70 لغة...")}
+                      placeholder={t("Search languages", "ابحث عن لغة")}
                       aria-label={t("Spoken language", "اللغة المحكية")}
                     />
                     {language ? (
@@ -467,7 +467,7 @@ function TeacherMarketplaceContent() {
                       className={styles.input}
                       value={country}
                       onChange={(e) => updateFilter({ country: e.target.value })}
-                      placeholder={t("Search 249 countries...", "ابحث في 249 دولة...")}
+                      placeholder={t("Search countries", "ابحث عن دولة")}
                       aria-label={t("Country", "البلد")}
                     />
                     {country ? (
@@ -772,7 +772,7 @@ function TeacherMarketplaceContent() {
                   <Search size={22} />
                 </div>
                 <h2 className={styles.categoryTitle}>
-                  {t("No teachers match your search.", "لا يوجد معلمون يطابقون بحثك.")}
+                  {t("No teachers match your search", "لا يوجد معلمون يطابقون بحثك")}
                 </h2>
                 <p className={styles.sectionLead}>
                   {t("Try adjusting your filters to explore more teachers.", "جرّب تعديل الفلاتر لاستكشاف المزيد من المعلمين.")}
@@ -789,7 +789,7 @@ function TeacherMarketplaceContent() {
                   <BookOpen size={22} />
                 </div>
                 <h2 className={styles.categoryTitle}>
-                  {t("Our teacher community is growing.", "مجتمع المعلمين في نمو مستمر.")}
+                  {t("Our teacher community is growing", "مجتمع المعلمين في نمو مستمر")}
                 </h2>
                 <p className={styles.sectionLead}>
                   {t(

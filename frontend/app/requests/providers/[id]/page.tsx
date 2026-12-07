@@ -77,7 +77,7 @@ function RequestProviderPublicProfileInner() {
         <div className={styles.container}>
           <div style={{ marginBottom: 20 }}>
             <Link href={backHref} className={styles.btnGhost}>
-              {isArabic ? "→" : "←"} {t("Back to Link Requests", "العودة إلى لينك ريكويستس")}
+              {isArabic ? "→" : "←"} {t("Back to Link Requests", "العودة إلى لينك للطلبات")}
             </Link>
           </div>
 
@@ -122,7 +122,7 @@ function RequestProviderPublicProfileInner() {
                 <div className={styles.surfaceCard}>
                   <h2 className={styles.sectionTitle} style={{ marginBottom: 12 }}>{t("Overview", "نبذة مهنية")}</h2>
                   <p style={{ fontSize: 15, lineHeight: 1.7, color: "#1D1D1F", margin: 0 }}>
-                    {provider.bio || t("Verified Link Requests specialist.", "مقدم خدمة معتمد في لينك ريكويستس.")}
+                    {provider.bio || t("Verified Link Requests specialist.", "مقدم خدمة معتمد في لينك للطلبات.")}
                   </p>
 
                   <div className={styles.twoColGrid} style={{ marginTop: 20, paddingTop: 16, borderTop: "1px solid #E4E4E7" }}>

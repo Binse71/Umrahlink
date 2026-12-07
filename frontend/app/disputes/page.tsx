@@ -217,7 +217,7 @@ function DisputesPageContent() {
                 <div className="cards-grid">
                   {disputes.map((dispute) => (
                     <article key={dispute.id} className="panel compact-card">
-                      <h3 className="section-title">{t("Case", "الحالة")} #{dispute.id}</h3>
+                      <h3 className="section-title">{t("Case", "قضية النزاع")} #{dispute.id}</h3>
                       <p className="page-sub mini">{t("Booking", "الحجز")}: {dispute.booking_reference}</p>
                       <div className="meta-row">
                         <span className={`status-pill status-${dispute.status.toLowerCase()}`}>{pretty(dispute.status)}</span>

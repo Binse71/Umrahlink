@@ -456,7 +456,7 @@ function UmrahApplyInner() {
                           onClick={() => toggleLocation(loc)}
                           className={`${ws.wsChip} ${baseLocations.includes(loc) ? ws.wsChipSelected : ""}`}
                         >
-                          {loc}
+                          {loc === "Makkah" ? t("Makkah", "مكة المكرمة") : t("Madinah", "المدينة المنورة")}
                         </button>
                       ))}
                     </div>

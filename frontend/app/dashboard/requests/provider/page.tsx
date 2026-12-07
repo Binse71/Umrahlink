@@ -136,7 +136,7 @@ export default function ProviderRequestsDashboardPage() {
       });
       setSvcTitle("");
       setSvcDesc("");
-      setStatusMsg(t("Service published to Link Requests", "تم نشر الخدمة في لينك ريكويستس"));
+      setStatusMsg(t("Service published to Link Requests", "تم نشر الخدمة في لينك للطلبات"));
       await loadAll();
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : t("Failed to create service", "تعذر إنشاء الخدمة"));
@@ -188,7 +188,7 @@ export default function ProviderRequestsDashboardPage() {
           <div className={styles.sectionHeader}>
             <div>
               <Link href="/dashboard/provider" style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 13, color: "#6b7280", textDecoration: "none", marginBottom: 8 }}>
-                <span aria-hidden="true">‹</span>
+                <span aria-hidden="true">{isArabic ? "›" : "‹"}</span>
                 <span>{t("Provider workspace", "مساحة عمل المزود")}</span>
               </Link>
               <span className={styles.eyebrow}>
@@ -198,8 +198,8 @@ export default function ProviderRequestsDashboardPage() {
               <h1 className={styles.pageTitle}>{t("Professional Operations", "إدارة الأعمال والخدمات")}</h1>
               <p className={styles.supportingText}>
                 {t(
-                  "Manage client orders, fixed-price services, custom quotations and earnings in one workspace.",
-                  "إدارة طلبات العملاء والخدمات ذات السعر الثابت وعروض الأسعار والأرباح في مكان واحد."
+                  "Manage client orders, fixed-price services and custom quotations in one workspace.",
+                  "إدارة طلبات العملاء والخدمات ذات السعر الثابت وعروض الأسعار في مكان واحد."
                 )}
               </p>
             </div>
@@ -213,8 +213,8 @@ export default function ProviderRequestsDashboardPage() {
               <h2 className={styles.cardTitle}>{t("Sign in to access your Provider Workspace", "سجّل الدخول للوصول إلى مساحة مقدم الخدمة")}</h2>
               <p className={styles.supportingText} style={{ marginTop: 8 }}>
                 {t(
-                  "Verified Link Requests individuals and businesses manage services, quotations and payouts here.",
-                  "يدير مقدمو الخدمات والشركات المعتمدة خدماتهم وعروض الأسعار والأرباح من هنا."
+                  "Verified Link Requests individuals and businesses manage services, quotations and client orders here.",
+                  "يدير مقدمو الخدمات والشركات المعتمدة خدماتهم وعروض الأسعار وطلبات العملاء من هنا."
                 )}
               </p>
               <div style={{ marginTop: 16, display: "flex", gap: 12, justifyContent: "center", flexWrap: "wrap" }}>
@@ -253,14 +253,15 @@ export default function ProviderRequestsDashboardPage() {
                   <div className={styles.kpiLabel}>{t("Published Services", "الخدمات")}</div>
                   <div className={styles.kpiValue}>{services.length}</div>
                 </div>
-                <div className={styles.kpiCard}>
-                  <div className={styles.kpiLabel}>{t("Available Balance", "الرصيد المتاح")}</div>
-                  <div className={styles.kpiValue}>${withdrawals?.balances?.available ?? "0.00"}</div>
-                </div>
-                <div className={styles.kpiCard}>
-                  <div className={styles.kpiLabel}>{t("Pending Settlement", "قيد التسوية")}</div>
-                  <div className={styles.kpiValue}>${withdrawals?.balances?.pending ?? "0.00"}</div>
-                </div>
+                {(withdrawals?.has_historical_finances ||
+                  (Array.isArray(withdrawals?.withdrawals) && withdrawals.withdrawals.length > 0) ||
+                  Number(withdrawals?.balances?.available ?? 0) > 0 ||
+                  Number(withdrawals?.balances?.pending ?? 0) > 0) && (
+                  <div className={styles.kpiCard}>
+                    <div className={styles.kpiLabel}>{t("Historical Balance", "الرصيد السابق")}</div>
+                    <div className={styles.kpiValue}>${withdrawals?.balances?.available ?? "0.00"}</div>
+                  </div>
+                )}
               </div>
 
               {/* Linear-style Tabs */}
@@ -271,7 +272,12 @@ export default function ProviderRequestsDashboardPage() {
                     ["services", t("Services & Packages", "الخدمات والباقات")],
                     ["quotes", t("Quote Inbox", "طلبات التسعير")],
                     ["profile", t("Profile", "الملف الشخصي")],
-                    ["earnings", t("Earnings & Payouts", "الأرباح والسحب")],
+                    ...(withdrawals?.has_historical_finances ||
+                    (Array.isArray(withdrawals?.withdrawals) && withdrawals.withdrawals.length > 0) ||
+                    Number(withdrawals?.balances?.available ?? 0) > 0 ||
+                    Number(withdrawals?.balances?.pending ?? 0) > 0
+                      ? ([["earnings", t("Historical Finances", "المالية السابقة")]] as const)
+                      : []),
                   ] as const
                 ).map(([k, label]) => (
                   <button
@@ -494,22 +500,13 @@ export default function ProviderRequestsDashboardPage() {
               )}
 
               {tab === "earnings" && (
-                <div className={styles.twoColGrid}>
-                  <div className={styles.surfaceCard}>
-                    <h2 className={styles.sectionTitle} style={{ marginBottom: 12 }}>{t("Historical Ledger Balances (Legacy Orders)", "الأرصدة المالية السابقة (الطلبات القديمة)")}</h2>
-                    <div className={styles.stackSm}>
-                      <div>{t("Available for Withdrawal", "المتاح للسحب")}: <strong>${withdrawals?.balances?.available ?? "0.00"} USD</strong></div>
-                      <div>{t("Pending (3-Day Settlement Hold)", "قيد التسوية (٣ أيام)")}: <strong>${withdrawals?.balances?.pending ?? "0.00"} USD</strong></div>
-                      <div>{t("Reserved in Pending Withdrawals", "محجوز لطلبات السحب")}: <strong>${withdrawals?.balances?.reserved ?? "0.00"} USD</strong></div>
-                    </div>
+                <div className={styles.surfaceCard}>
+                  <h2 className={styles.sectionTitle} style={{ marginBottom: 12 }}>{t("Historical Ledger Records (Legacy Orders)", "السجلات المالية السابقة (الطلبات القديمة)")}</h2>
+                  <div className={styles.stackSm}>
+                    <div>{t("Historical Available Balance", "الرصيد المتاح السابق")}: <strong>${withdrawals?.balances?.available ?? "0.00"} USD</strong></div>
+                    <div>{t("Historical Pending Balance", "الرصيد المعلق السابق")}: <strong>${withdrawals?.balances?.pending ?? "0.00"} USD</strong></div>
+                    <div>{t("Reserved in Historical Withdrawals", "محجوز لطلبات السحب السابقة")}: <strong>${withdrawals?.balances?.reserved ?? "0.00"} USD</strong></div>
                   </div>
-                  <form onSubmit={handleWithdrawal} className={`${styles.surfaceCard} ${styles.stackSm}`}>
-                    <h2 className={styles.sectionTitle}>{t("Request Withdrawal ($25 Min)", "طلب سحب (الحد الأدنى ٢٥$)")}</h2>
-                    <input type="number" min="25" step="0.01" required className={styles.input} value={withdrawAmt} onChange={(e) => setWithdrawAmt(e.target.value)} />
-                    <button type="submit" className={styles.btnPrimary}>
-                      {t("Submit Withdrawal", "تقديم طلب السحب")}
-                    </button>
-                  </form>
                 </div>
               )}
             </>

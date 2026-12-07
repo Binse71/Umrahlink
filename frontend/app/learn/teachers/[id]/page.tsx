@@ -240,11 +240,11 @@ export default function LearnTeacherProfilePage() {
                   </section>
 
                   <section className={styles.profileSection}>
-                    <h2 className={styles.categoryTitle}>{t("Verified reviews", "التقييمات الموثقة")}</h2>
+                    <h2 className={styles.categoryTitle}>{t("Student reviews", "تقييمات الطلاب")}</h2>
                     <p className={styles.faqA}>
                       {teacher.total_reviews > 0 && teacher.rating_average
-                        ? `${teacher.rating_average} / 5.0 (${teacher.total_reviews} ${t("verified reviews", "تقييم موثّق")})`
-                        : t("No verified student reviews yet", "لا توجد تقييمات طلاب موثقة بعد")}
+                        ? `${teacher.rating_average} / 5.0 (${teacher.total_reviews} ${t("reviews", "تقييم")})`
+                        : t("No student reviews yet", "لا توجد تقييمات طلاب بعد")}
                     </p>
                   </section>
 
@@ -258,7 +258,7 @@ export default function LearnTeacherProfilePage() {
                   <div>
                     <div className={styles.priceSub}>{t("Starting lesson rate", "سعر الدرس يبدأ من")}</div>
                     <div className={styles.priceMain}>
-                      {teacher.starting_price_usd ? `$${teacher.starting_price_usd}` : t("Free Trial", "تجريبي")}
+                      {teacher.starting_price_usd ? `$${teacher.starting_price_usd}` : t("Trial available", "يتوفر درس تجريبي")}
                     </div>
                   </div>
 
@@ -280,7 +280,7 @@ export default function LearnTeacherProfilePage() {
                           <option key={o.id} value={o.id}>
                             {o.title} — ${o.price_usd}
                             {o.is_trial ? ` (${t("Trial", "تجريبي")})` : ""}
-                            {o.package_lessons_count && o.package_lessons_count > 1 ? ` (${o.package_lessons_count} lessons)` : ""}
+                            {o.package_lessons_count && o.package_lessons_count > 1 ? ` (${o.package_lessons_count} ${t("lessons", "دروس")})` : ""}
                           </option>
                         ))}
                       </select>
@@ -389,7 +389,7 @@ export default function LearnTeacherProfilePage() {
                                 router.push("/learn/bookings");
                               }
                             } catch (err) {
-                              setBookingFeedback(err instanceof Error ? err.message : "Booking failed.");
+                              setBookingFeedback(err instanceof Error ? err.message : t("Booking failed.", "تعذر إرسال طلب الحجز."));
                             } finally {
                               setBookingBusy(false);
                             }
@@ -400,9 +400,11 @@ export default function LearnTeacherProfilePage() {
                             : activePackageId
                               ? t("Book Credit from Package", "حجز حصة من الباقة")
                               : isPackageOffer
-                                ? t("Purchase Package", "شراء الباقة")
+                                ? t("Request Package", "طلب الباقة")
                                 : activeOffer?.is_trial
-                                  ? t("Request Free Trial", "طلب درس تجريبي مجاني")
+                                  ? Number(activeOffer.price_usd) === 0
+                                    ? t("Request Free Trial", "طلب درس تجريبي مجاني")
+                                    : t("Request Trial Lesson", "طلب درس تجريبي")
                                   : t("Request Lesson", "طلب الدرس")}
                         </button>
                       </>

@@ -40,7 +40,7 @@ function LearnPaymentSuccessInner() {
       .then((res) => {
         if (res.paid) {
           setVerified(true);
-          setStatusText(t("Payment confirmed! Your Link Learn booking is ready.", "تم تأكيد الدفع! حجزك في لينك ليرن جاهز الآن."));
+          setStatusText(t("Payment confirmed! Your Link Learn booking is ready.", "تم تأكيد الدفع! حجزك في لينك للتعلّم جاهز الآن."));
         } else {
           setStatusText(t("Payment is still pending confirmation.", "لا يزال الدفع قيد التأكيد."));
         }
@@ -54,7 +54,7 @@ function LearnPaymentSuccessInner() {
     <div style={{ maxWidth: 620, margin: "48px auto", padding: "0 16px" }}>
       <div className={styles.stepCard}>
         <p style={{ margin: 0, fontSize: 12, fontWeight: 700, color: "#06452F", textTransform: "uppercase" }}>
-          {t("Link Learn Checkout", "الدفع في لينك ليرن")}
+          {t("Link Learn Checkout", "الدفع في لينك للتعلّم")}
         </p>
         <h1 style={{ margin: "8px 0 12px", fontSize: 28, color: "#1D1D1F" }}>
           {verified ? t("Payment Confirmed", "تم تأكيد الدفع") : t("Payment Status", "حالة الدفع")}

@@ -1,13 +1,12 @@
-const API_BASE_FROM_ENV = process.env.NEXT_PUBLIC_API_BASE_URL;
-const API_FALLBACK_BASE = "https://umrahlink-backend-binse71umrahlink.vercel.app/api";
+const API_BASE_FROM_ENV = (process.env.NEXT_PUBLIC_API_BASE_URL || "").replace(/\/+$/, "");
 
 export function resolveApiBaseUrl() {
-  if (typeof window !== "undefined" && window.location.hostname.endsWith("linkumrah.com")) {
-    return `${window.location.protocol}//${window.location.host}/backend-api`;
-  }
-
   if (API_BASE_FROM_ENV && API_BASE_FROM_ENV.length > 0) {
     return API_BASE_FROM_ENV;
+  }
+
+  if (typeof window !== "undefined" && window.location.hostname.endsWith("linkumrah.com")) {
+    return "https://api.linkumrah.com/api";
   }
 
   if (typeof window !== "undefined") {
@@ -17,14 +16,8 @@ export function resolveApiBaseUrl() {
   return "http://127.0.0.1:8000/api";
 }
 
-function resolveFallbackApiBaseUrl(primaryBaseUrl: string) {
-  if (typeof window !== "undefined" && window.location.hostname.endsWith("linkumrah.com")) {
-    return null;
-  }
-  if (primaryBaseUrl === API_FALLBACK_BASE) {
-    return null;
-  }
-  return API_FALLBACK_BASE;
+function resolveFallbackApiBaseUrl(_primaryBaseUrl: string) {
+  return null;
 }
 
 export type UserRole = "CUSTOMER" | "PROVIDER" | "ADMIN";

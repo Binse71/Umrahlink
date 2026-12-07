@@ -340,14 +340,14 @@ export default function HomePage() {
           <div className="ul-container">
             <div className={styles.splitGrid}>
               <div>
-                <span className={styles.comingSoonText}>{t("Coming soon", "قريباً")}</span>
+                <span className={styles.comingSoonText}>{t("Link Learn", "لينك للتعلّم")}</span>
                 <h2 id="learn-section-title" className={styles.sectionTitle}>
                   {t("Knowledge without borders", "معرفة بلا حدود")}
                 </h2>
                 <p className={styles.sectionLead}>
                   {t(
-                    "Link Learn will connect students and parents with verified private tutors for structured 1-on-1 online lessons",
-                    "سيربط قسم لينك للتعلّم الطلاب وأولياء الأمور بمعلمين معتمدين لدروس خصوصية منظمة عبر الإنترنت"
+                    "Link Learn connects students and families with verified private tutors for structured 1-on-1 online lessons",
+                    "يربط قسم لينك للتعلّم الطلاب والعائلات بمعلمين معتمدين لدروس خصوصية منظمة عبر الإنترنت"
                   )}
                 </p>
                 <ul className={styles.editorialCategoryGrid}>
@@ -385,14 +385,14 @@ export default function HomePage() {
                 />
               </div>
               <div>
-                <span className={styles.comingSoonText}>{t("Coming soon", "قريباً")}</span>
+                <span className={styles.comingSoonText}>{t("Link Requests", "لينك للطلبات")}</span>
                 <h2 id="requests-section-title" className={styles.sectionTitle}>
                   {t("One request, endless possibilities", "طلب واحد، إمكانات لا محدودة")}
                 </h2>
                 <p className={styles.sectionLead}>
                   {t(
-                    "Link Requests will bring fixed-price professional services and scoped custom quotations to one place — remote worldwide and eligible on-site work in Saudi Arabia",
-                    "سيجمع قسم لينك للطلبات الخدمات المهنية بأسعار ثابتة وعروض الأسعار المخصصة في مكان واحد — عن بُعد عالمياً وللأعمال الميدانية المؤهلة في المملكة العربية السعودية"
+                    "Link Requests brings fixed-price professional services and scoped custom quotations to one place — remote worldwide and eligible on-site work in Saudi Arabia",
+                    "يجمع قسم لينك للطلبات الخدمات المهنية بأسعار ثابتة وعروض الأسعار المخصصة في مكان واحد — عن بُعد عالمياً وللأعمال الميدانية المؤهلة في المملكة العربية السعودية"
                   )}
                 </p>
                 <ul className={styles.editorialCategoryGrid}>

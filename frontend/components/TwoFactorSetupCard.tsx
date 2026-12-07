@@ -13,9 +13,11 @@ const API_BASE = (process.env.NEXT_PUBLIC_API_BASE_URL || "http://127.0.0.1:8000
 export function TwoFactorSetupCard({
   locale,
   onVerified,
+  autoStartSetup = false,
 }: {
   locale: Locale;
   onVerified?: () => void;
+  autoStartSetup?: boolean;
 }) {
   const t = (en: string, ar: string) => withLocale(locale, en, ar);
 
@@ -53,6 +55,13 @@ export function TwoFactorSetupCard({
       .catch(() => {})
       .finally(() => setLoadingStatus(false));
   }, []);
+
+  useEffect(() => {
+    if (autoStartSetup && !loadingStatus && !isEnabled && !secret && !setupBusy) {
+      void handleStartSetup();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoStartSetup, loadingStatus, isEnabled, secret]);
 
   async function handleStartSetup() {
     const token = getAuthToken();

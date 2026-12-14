@@ -7,6 +7,18 @@ const nextConfig = {
     return [
       {
         source: "/",
+        has: [{ type: "host", value: "www.linkumrah.com" }],
+        destination: "https://linkumrah.com",
+        permanent: true
+      },
+      {
+        source: "/:path*",
+        has: [{ type: "host", value: "www.linkumrah.com" }],
+        destination: "https://linkumrah.com/:path*",
+        permanent: true
+      },
+      {
+        source: "/",
         has: [{ type: "host", value: "admin.linkumrah.com" }],
         destination: "/staff-portal",
         permanent: false

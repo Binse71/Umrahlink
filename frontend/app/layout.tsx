@@ -19,12 +19,12 @@ const arabic = IBM_Plex_Sans_Arabic({
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://linkumrah.com"),
-  title: "Umrah Link | Connecting you to what matters",
+  title: {
+    default: "Umrah Link | Connecting you to what matters",
+    template: "%s | Umrah Link"
+  },
   description:
     "Pilgrimage support, personal learning and professional expertise — all in one trusted place",
-  alternates: {
-    canonical: "/"
-  },
   icons: {
     icon: "/umrah-link-logo.png",
     shortcut: "/umrah-link-logo.png",
